@@ -15,9 +15,21 @@ import java.util.*;
 public class CommandDispatcher {
 
     private final RCacheStorageEngine storageEngine;
+    private final com.raglab.rcache.persistence.AofManager aofManager;
+    private final com.raglab.rcache.persistence.SnapshotManager snapshotManager;
 
     public CommandDispatcher(RCacheStorageEngine storageEngine) {
+        this(storageEngine, null, null);
+    }
+
+    public CommandDispatcher(
+        RCacheStorageEngine storageEngine,
+        com.raglab.rcache.persistence.AofManager aofManager,
+        com.raglab.rcache.persistence.SnapshotManager snapshotManager
+    ) {
         this.storageEngine = storageEngine;
+        this.aofManager = aofManager;
+        this.snapshotManager = snapshotManager;
     }
 
     public RcpFrame dispatch(RcpFrame request) {
@@ -45,17 +57,63 @@ public class CommandDispatcher {
         try {
             return switch (commandName) {
                 case "PING" -> handlePing(elements);
-                case "SET" -> handleSet(elements);
+                case "SET" -> {
+                    RcpFrame res = handleSet(elements);
+                    if (res instanceof RcpFrame.SimpleStringFrame && aofManager != null) {
+                        try { aofManager.append(arrayFrame); } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
                 case "GET" -> handleGet(elements);
-                case "DEL" -> handleDel(elements);
+                case "DEL" -> {
+                    RcpFrame res = handleDel(elements);
+                    if (res instanceof RcpFrame.IntegerFrame inf && inf.value() > 0 && aofManager != null) {
+                        try { aofManager.append(arrayFrame); } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
                 case "EXISTS" -> handleExists(elements);
-                case "EXPIRE" -> handleExpire(elements);
+                case "EXPIRE" -> {
+                    RcpFrame res = handleExpire(elements);
+                    if (res instanceof RcpFrame.IntegerFrame inf && inf.value() > 0 && aofManager != null) {
+                        try { aofManager.append(arrayFrame); } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
                 case "TTL" -> handleTtl(elements);
-                case "INCR" -> handleIncr(elements, 1);
-                case "DECR" -> handleIncr(elements, -1);
-                case "INCRBY" -> handleIncrBy(elements);
+                case "INCR" -> {
+                    RcpFrame res = handleIncr(elements, 1);
+                    if (res instanceof RcpFrame.IntegerFrame && aofManager != null) {
+                        try { aofManager.append(arrayFrame); } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
+                case "DECR" -> {
+                    RcpFrame res = handleIncr(elements, -1);
+                    if (res instanceof RcpFrame.IntegerFrame && aofManager != null) {
+                        try { aofManager.append(arrayFrame); } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
+                case "INCRBY" -> {
+                    RcpFrame res = handleIncrBy(elements);
+                    if (res instanceof RcpFrame.IntegerFrame && aofManager != null) {
+                        try { aofManager.append(arrayFrame); } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
                 case "MGET" -> handleMget(elements);
-                case "MSET" -> handleMset(elements);
+                case "MSET" -> {
+                    RcpFrame res = handleMset(elements);
+                    if (res instanceof RcpFrame.SimpleStringFrame && aofManager != null) {
+                        try {
+                            aofManager.append(arrayFrame);
+                        } catch (Exception ignored) {}
+                    }
+                    yield res;
+                }
+                case "BGSAVE" -> handleBgSave();
+                case "SAVE" -> handleSave();
                 default -> new RcpFrame.ErrorFrame("ERR unknown command '" + commandName + "'");
             };
         } catch (IllegalStateException e) {
@@ -63,6 +121,30 @@ public class CommandDispatcher {
         } catch (Exception e) {
             return new RcpFrame.ErrorFrame("ERR execution error: " + e.getMessage());
         }
+    }
+
+    private RcpFrame handleSave() {
+        if (snapshotManager == null) {
+            return new RcpFrame.ErrorFrame("ERR snapshot manager not configured");
+        }
+        try {
+            snapshotManager.saveSnapshot(storageEngine);
+            return new RcpFrame.SimpleStringFrame("OK");
+        } catch (Exception e) {
+            return new RcpFrame.ErrorFrame("ERR save failed: " + e.getMessage());
+        }
+    }
+
+    private RcpFrame handleBgSave() {
+        if (snapshotManager == null) {
+            return new RcpFrame.ErrorFrame("ERR snapshot manager not configured");
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                snapshotManager.saveSnapshot(storageEngine);
+            } catch (Exception ignored) {}
+        });
+        return new RcpFrame.SimpleStringFrame("Background saving started");
     }
 
     private RcpFrame handlePing(List<RcpFrame> args) {

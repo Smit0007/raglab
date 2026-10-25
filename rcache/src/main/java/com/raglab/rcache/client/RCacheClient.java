@@ -279,6 +279,14 @@ public class RCacheClient implements AutoCloseable {
         }
     }
 
+    public RCacheCircuitBreaker getCircuitBreaker() {
+        return circuitBreaker;
+    }
+
+    public int getAvailableConnections() {
+        return pool.size();
+    }
+
     @Override
     public synchronized void close() {
         if (closed) return;
@@ -294,6 +302,8 @@ public class RCacheClient implements AutoCloseable {
         private final OutputStream out;
         private final InputStream in;
         private final ByteBuffer readBuffer = ByteBuffer.allocate(64 * 1024);
+
+        private final byte[] readChunk = new byte[8192];
 
         PooledConnection(String host, int port, int connectTimeoutMs, int socketTimeoutMs) throws IOException {
             this.socket = new Socket();
@@ -316,11 +326,34 @@ public class RCacheClient implements AutoCloseable {
 
         RcpFrame readFrame() throws IOException {
             while (true) {
-                int b = in.read();
-                if (b == -1) {
+                // First, check if readBuffer already contains a complete frame from a prior bulk read
+                if (readBuffer.position() > 0) {
+                    ByteBuffer dup = readBuffer.duplicate();
+                    dup.flip();
+                    RcpFrame frame = RcpCodec.decode(dup);
+                    if (frame != null) {
+                        int consumed = dup.position();
+                        readBuffer.flip();
+                        readBuffer.position(consumed);
+                        readBuffer.compact();
+                        return frame;
+                    }
+                }
+
+                // If no complete frame is in buffer, read available bytes in bulk from network stream
+                int bytesRead = in.read(readChunk);
+                if (bytesRead == -1) {
                     throw new IOException("Remote server closed socket connection");
                 }
-                readBuffer.put((byte) b);
+
+                // Check capacity
+                if (readBuffer.remaining() < bytesRead) {
+                    throw new IOException("Oversized RCP frame exceeds client read buffer capacity (" + readBuffer.capacity() + " bytes)");
+                }
+
+                readBuffer.put(readChunk, 0, bytesRead);
+
+                // Attempt decoding frame after chunk is added
                 ByteBuffer dup = readBuffer.duplicate();
                 dup.flip();
                 RcpFrame frame = RcpCodec.decode(dup);

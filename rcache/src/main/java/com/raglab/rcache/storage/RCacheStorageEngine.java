@@ -22,12 +22,19 @@ public class RCacheStorageEngine implements AutoCloseable {
     private final ConcurrentHashMap<String, CacheEntry> store = new ConcurrentHashMap<>();
     private final ScheduledExecutorService backgroundCleaner;
     private final AtomicLong keyCount = new AtomicLong(0);
+    private final long maxMemoryBytes;
+    private final AtomicLong currentMemoryBytes = new AtomicLong(0);
 
     public RCacheStorageEngine() {
-        this(true);
+        this(true, 0L);
     }
 
     public RCacheStorageEngine(boolean enableBackgroundCleaner) {
+        this(enableBackgroundCleaner, 0L);
+    }
+
+    public RCacheStorageEngine(boolean enableBackgroundCleaner, long maxMemoryBytes) {
+        this.maxMemoryBytes = maxMemoryBytes;
         if (enableBackgroundCleaner) {
             this.backgroundCleaner = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "rcache-ttl-cleaner");
@@ -42,8 +49,69 @@ public class RCacheStorageEngine implements AutoCloseable {
     }
 
     public void set(String key, byte[] value, long ttlSeconds) {
+        long valueBytes = value != null ? value.length : 0;
+        long estimatedEntryBytes = key.length() * 2L + valueBytes + 48L; // estimated object overhead
+
+        // Eviction under memory pressure if maxMemoryBytes configured > 0
+        if (maxMemoryBytes > 0) {
+            evictIfNecessary(estimatedEntryBytes);
+        }
+
         CacheEntry entry = new CacheEntry(value, ttlSeconds);
-        store.put(key, entry);
+        entry.getData(); // mark access time upon insertion
+        CacheEntry prev = store.put(key, entry);
+        if (prev != null) {
+            long prevBytes = key.length() * 2L + (prev.getData() != null ? prev.getData().length : 0) + 48L;
+            currentMemoryBytes.addAndGet(estimatedEntryBytes - prevBytes);
+        } else {
+            currentMemoryBytes.addAndGet(estimatedEntryBytes);
+            keyCount.incrementAndGet();
+        }
+    }
+
+    /**
+     * Evicts keys based on LRU (least recently accessed) or expired keys to free required space.
+     */
+    private void evictIfNecessary(long requiredBytes) {
+        long now = System.currentTimeMillis();
+        // First pass: evict expired entries
+        for (Map.Entry<String, CacheEntry> entry : store.entrySet()) {
+            if (entry.getValue().isExpired(now)) {
+                if (store.remove(entry.getKey(), entry.getValue())) {
+                    long freed = entry.getKey().length() * 2L + entry.getValue().sizeBytes() + 48L;
+                    currentMemoryBytes.addAndGet(-freed);
+                    keyCount.decrementAndGet();
+                }
+            }
+            if (currentMemoryBytes.get() + requiredBytes <= maxMemoryBytes) {
+                return;
+            }
+        }
+
+        // Second pass: LRU eviction (find least recently accessed key)
+        while (currentMemoryBytes.get() + requiredBytes > maxMemoryBytes && !store.isEmpty()) {
+            String lruKey = null;
+            long oldestAccess = Long.MAX_VALUE;
+            CacheEntry lruEntry = null;
+
+            for (Map.Entry<String, CacheEntry> e : store.entrySet()) {
+                if (e.getValue().getLastAccessedAtMs() < oldestAccess) {
+                    oldestAccess = e.getValue().getLastAccessedAtMs();
+                    lruKey = e.getKey();
+                    lruEntry = e.getValue();
+                }
+            }
+
+            if (lruKey != null && lruEntry != null) {
+                if (store.remove(lruKey, lruEntry)) {
+                    long freed = lruKey.length() * 2L + lruEntry.sizeBytes() + 48L;
+                    currentMemoryBytes.addAndGet(-freed);
+                    keyCount.decrementAndGet();
+                }
+            } else {
+                break;
+            }
+        }
     }
 
     public byte[] get(String key) {
@@ -169,6 +237,17 @@ public class RCacheStorageEngine implements AutoCloseable {
 
     public int size() {
         return store.size();
+    }
+
+    public Map<String, CacheEntry> getSnapshotEntries() {
+        long now = System.currentTimeMillis();
+        Map<String, CacheEntry> snapshot = new HashMap<>();
+        for (Map.Entry<String, CacheEntry> entry : store.entrySet()) {
+            if (!entry.getValue().isExpired(now)) {
+                snapshot.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return snapshot;
     }
 
     /**

@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class RCacheServer implements Runnable, AutoCloseable {
 
     private final String bindAddress;
-    private final int port;
+    private int port;
     private final CommandDispatcher dispatcher;
     private final AtomicBoolean running = new AtomicBoolean(false);
 
@@ -40,7 +40,11 @@ public class RCacheServer implements Runnable, AutoCloseable {
         this.selector = Selector.open();
         this.serverChannel = ServerSocketChannel.open();
         this.serverChannel.configureBlocking(false);
+        this.serverChannel.setOption(java.net.StandardSocketOptions.SO_REUSEADDR, true);
         this.serverChannel.bind(new InetSocketAddress(bindAddress, port));
+        if (this.port == 0 && this.serverChannel.getLocalAddress() instanceof InetSocketAddress addr) {
+            this.port = addr.getPort();
+        }
         this.serverChannel.register(selector, SelectionKey.OP_ACCEPT);
 
         this.running.set(true);

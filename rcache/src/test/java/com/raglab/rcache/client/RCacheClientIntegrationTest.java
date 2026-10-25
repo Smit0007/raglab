@@ -27,9 +27,9 @@ class RCacheClientIntegrationTest {
     void setUp() throws Exception {
         storageEngine = new RCacheStorageEngine(true);
         dispatcher = new CommandDispatcher(storageEngine);
-        port = 17380 + (int) (Math.random() * 1000);
-        server = new RCacheServer("127.0.0.1", port, dispatcher);
+        server = new RCacheServer("127.0.0.1", 0, dispatcher);
         server.start();
+        port = server.getPort();
         Thread.sleep(100);
 
         client = new RCacheClient("127.0.0.1", port);
