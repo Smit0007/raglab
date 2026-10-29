@@ -39,6 +39,14 @@ public class EvaluationResultEntity {
     @Column(name = "execution_time_ms", nullable = false)
     private Long executionTimeMs = 0L;
 
+    @Column(name = "case_key", length = 128)
+    private String caseKey;
+
+    @Convert(converter = com.raglab.infrastructure.persistence.converter.JsonMapConverter.class)
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "metrics_breakdown", columnDefinition = "jsonb")
+    private java.util.Map<String, Object> metricsBreakdown = new java.util.HashMap<>();
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -130,6 +138,22 @@ public class EvaluationResultEntity {
 
     public void setAnswerRelevance(Double answerRelevance) {
         this.answerRelevance = answerRelevance;
+    }
+
+    public String getCaseKey() {
+        return caseKey;
+    }
+
+    public void setCaseKey(String caseKey) {
+        this.caseKey = caseKey;
+    }
+
+    public java.util.Map<String, Object> getMetricsBreakdown() {
+        return metricsBreakdown;
+    }
+
+    public void setMetricsBreakdown(java.util.Map<String, Object> metricsBreakdown) {
+        this.metricsBreakdown = metricsBreakdown;
     }
 
     public Long getExecutionTimeMs() {

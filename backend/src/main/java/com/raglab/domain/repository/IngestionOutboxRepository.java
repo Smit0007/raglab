@@ -10,5 +10,7 @@ import java.util.UUID;
 @Repository
 public interface IngestionOutboxRepository extends JpaRepository<IngestionOutboxEntity, UUID> {
     List<IngestionOutboxEntity> findTop50ByPublishedFalseOrderByCreatedAtAsc();
+    List<IngestionOutboxEntity> findByTenantIdAndPublishedFalseOrderByCreatedAtAsc(UUID tenantId);
 }
+
 

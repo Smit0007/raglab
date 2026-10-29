@@ -34,6 +34,12 @@ public class DocumentChunkEntity {
     @Column(name = "token_count", nullable = false)
     private Integer tokenCount = 0;
 
+    @Column(name = "parent_chunk_id")
+    private UUID parentChunkId;
+
+    @Column(name = "hierarchy_level", nullable = false)
+    private Integer hierarchyLevel = 0;
+
     @Column(name = "embedding", columnDefinition = "vector(768)")
     @ColumnTransformer(
         write = "?::vector",
@@ -54,6 +60,12 @@ public class DocumentChunkEntity {
     public DocumentChunkEntity(UUID documentId, UUID tenantId, Integer chunkIndex,
                                String content, Integer tokenCount, String embedding,
                                Map<String, Object> metadata) {
+        this(documentId, tenantId, chunkIndex, content, tokenCount, embedding, metadata, null, 0);
+    }
+
+    public DocumentChunkEntity(UUID documentId, UUID tenantId, Integer chunkIndex,
+                               String content, Integer tokenCount, String embedding,
+                               Map<String, Object> metadata, UUID parentChunkId, Integer hierarchyLevel) {
         this.documentId = documentId;
         this.tenantId = tenantId;
         this.chunkIndex = chunkIndex;
@@ -61,7 +73,25 @@ public class DocumentChunkEntity {
         this.tokenCount = (tokenCount != null) ? tokenCount : 0;
         this.embedding = embedding;
         this.metadata = (metadata != null) ? metadata : new HashMap<>();
+        this.parentChunkId = parentChunkId;
+        this.hierarchyLevel = (hierarchyLevel != null) ? hierarchyLevel : 0;
         this.createdAt = Instant.now();
+    }
+
+    public UUID getParentChunkId() {
+        return parentChunkId;
+    }
+
+    public void setParentChunkId(UUID parentChunkId) {
+        this.parentChunkId = parentChunkId;
+    }
+
+    public Integer getHierarchyLevel() {
+        return hierarchyLevel;
+    }
+
+    public void setHierarchyLevel(Integer hierarchyLevel) {
+        this.hierarchyLevel = hierarchyLevel;
     }
 
     public UUID getId() {

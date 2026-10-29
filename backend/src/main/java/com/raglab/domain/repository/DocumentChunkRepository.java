@@ -16,6 +16,16 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunkEnti
 
     List<DocumentChunkEntity> findAllByTenantIdAndDocumentId(UUID tenantId, UUID documentId);
 
+    List<DocumentChunkEntity> findAllByTenantIdAndDocumentIdOrderByChunkIndexAsc(UUID tenantId, UUID documentId);
+
+    List<DocumentChunkEntity> findAllByParentChunkId(UUID parentChunkId);
+
+    java.util.Optional<DocumentChunkEntity> findByIdAndTenantId(UUID id, UUID tenantId);
+
+    void deleteAllByTenantIdAndDocumentId(UUID tenantId, UUID documentId);
+
+    void deleteByIdAndTenantId(UUID id, UUID tenantId);
+
     void deleteAllByDocumentId(UUID documentId);
 
     /**
@@ -74,6 +84,43 @@ public interface DocumentChunkRepository extends JpaRepository<DocumentChunkEnti
     List<DocumentChunkEntity> findExactNearestChunks(
         @Param("tenantId") UUID tenantId,
         @Param("queryVector") String queryVector,
+        @Param("topK") int topK
+    );
+
+    /**
+     * Lexical full-text search using PostgreSQL tsvector and plainto_tsquery.
+     * Orders results by ts_rank_cd descending, with chunk_id ascending for deterministic tie-breaking.
+     */
+    @Query(value = """
+        SELECT c.*
+        FROM document_chunks c
+        WHERE c.tenant_id = :tenantId
+          AND c.tsv_content @@ plainto_tsquery('english', :query)
+        ORDER BY ts_rank_cd(c.tsv_content, plainto_tsquery('english', :query)) DESC, c.id ASC
+        LIMIT :topK
+        """, nativeQuery = true)
+    List<DocumentChunkEntity> findLexicalChunks(
+        @Param("tenantId") UUID tenantId,
+        @Param("query") String query,
+        @Param("topK") int topK
+    );
+
+    /**
+     * Lexical full-text search filtered by specific document IDs.
+     */
+    @Query(value = """
+        SELECT c.*
+        FROM document_chunks c
+        WHERE c.tenant_id = :tenantId
+          AND c.document_id IN (:documentIds)
+          AND c.tsv_content @@ plainto_tsquery('english', :query)
+        ORDER BY ts_rank_cd(c.tsv_content, plainto_tsquery('english', :query)) DESC, c.id ASC
+        LIMIT :topK
+        """, nativeQuery = true)
+    List<DocumentChunkEntity> findLexicalChunksInDocuments(
+        @Param("tenantId") UUID tenantId,
+        @Param("documentIds") List<UUID> documentIds,
+        @Param("query") String query,
         @Param("topK") int topK
     );
 }

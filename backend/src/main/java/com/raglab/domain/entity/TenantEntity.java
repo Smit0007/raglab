@@ -18,6 +18,15 @@ public class TenantEntity {
     @Column(name = "api_key_hash", nullable = false, unique = true)
     private String apiKeyHash;
 
+    @Column(name = "api_key_hash_secondary")
+    private String apiKeyHashSecondary;
+
+    @Column(name = "secondary_expires_at")
+    private Instant secondaryExpiresAt;
+
+    @Column(nullable = false)
+    private String status = "ACTIVE";
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -55,6 +64,30 @@ public class TenantEntity {
 
     public void setApiKeyHash(String apiKeyHash) {
         this.apiKeyHash = apiKeyHash;
+    }
+
+    public String getApiKeyHashSecondary() {
+        return apiKeyHashSecondary;
+    }
+
+    public void setApiKeyHashSecondary(String apiKeyHashSecondary) {
+        this.apiKeyHashSecondary = apiKeyHashSecondary;
+    }
+
+    public Instant getSecondaryExpiresAt() {
+        return secondaryExpiresAt;
+    }
+
+    public void setSecondaryExpiresAt(Instant secondaryExpiresAt) {
+        this.secondaryExpiresAt = secondaryExpiresAt;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     public Instant getCreatedAt() {
