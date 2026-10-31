@@ -2,6 +2,7 @@ package com.raglab.application.service;
 
 import com.raglab.application.dto.CreateDocumentRequest;
 import com.raglab.application.dto.DocumentResponse;
+import com.raglab.application.service.cache.TransactionalCacheInvalidationService;
 import com.raglab.domain.entity.DocumentEntity;
 import com.raglab.domain.repository.DocumentRepository;
 import org.springframework.stereotype.Service;
@@ -17,9 +18,14 @@ import java.util.UUID;
 public class DocumentService {
 
     private final DocumentRepository documentRepository;
+    private final TransactionalCacheInvalidationService cacheInvalidationService;
 
-    public DocumentService(DocumentRepository documentRepository) {
+    public DocumentService(
+        DocumentRepository documentRepository,
+        TransactionalCacheInvalidationService cacheInvalidationService
+    ) {
         this.documentRepository = documentRepository;
+        this.cacheInvalidationService = cacheInvalidationService;
     }
 
     public DocumentResponse createDocument(CreateDocumentRequest request) {
@@ -41,6 +47,9 @@ public class DocumentService {
         );
 
         DocumentEntity saved = documentRepository.save(entity);
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(request.tenantId());
+        }
         return toResponse(saved);
     }
 
@@ -61,20 +70,28 @@ public class DocumentService {
             .orElseThrow(() -> new IllegalArgumentException("Document not found with ID: " + id));
         doc.setStatus(status);
         doc.setErrorMessage(errorMessage);
-        return toResponse(documentRepository.save(doc));
+        DocumentEntity updated = documentRepository.save(doc);
+        return toResponse(updated);
     }
 
     public DocumentResponse updateDocumentMetadata(UUID id, UUID tenantId, Map<String, Object> metadata) {
         DocumentEntity doc = documentRepository.findByIdAndTenantId(id, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Document not found with ID: " + id));
         doc.setMetadata(metadata);
-        return toResponse(documentRepository.save(doc));
+        DocumentEntity updated = documentRepository.save(doc);
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(tenantId);
+        }
+        return toResponse(updated);
     }
 
     public void deleteDocument(UUID id, UUID tenantId) {
         DocumentEntity doc = documentRepository.findByIdAndTenantId(id, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Document not found with ID: " + id));
         documentRepository.delete(doc);
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(tenantId);
+        }
     }
 
     private DocumentResponse toResponse(DocumentEntity entity) {

@@ -122,3 +122,60 @@ def process_ingestion_task(req: IngestionTaskRequest) -> IngestionTaskResponse:
             error_message=str(e)
         )
 
+def generate_pseudo_embedding(text: str, dimensions: int = 768) -> List[float]:
+    """
+    Deterministic pseudo-embedding generation matching Java RagRetrievalService.generatePseudoEmbedding.
+    """
+    vector = [0.0] * dimensions
+    if not text:
+        return vector
+
+    tokens = text.lower().split()
+    for i, token in enumerate(tokens):
+        # 32-bit integer simulation for java hashCode
+        h = 0
+        for char in token:
+            h = (31 * h + ord(char)) & 0xFFFFFFFF
+        if h >= 0x80000000:
+            h -= 0x100000000
+
+        base_idx = abs(h) % dimensions
+        vector[base_idx] += 1.0 / (i + 1)
+
+        sec_h = (h * 31 + 17) & 0x7FFFFFFF
+        sec_idx = sec_h % dimensions
+        vector[sec_idx] += 0.5 / (i + 1)
+
+    norm_sq = sum(v * v for v in vector)
+    if norm_sq > 0.0:
+        sqrt_norm = norm_sq ** 0.5
+        vector = [v / sqrt_norm for v in vector]
+    else:
+        vector[0] = 1.0
+
+    return vector
+
+def to_vector_string(vector: List[float]) -> str:
+    """Format as pgvector vector literal string '[v1,v2,...]'."""
+    return "[" + ",".join(f"{v:.7f}" for v in vector) + "]"
+
+def to_halfvec_string(vector: List[float]) -> str:
+    """Format as pgvector halfvec literal string '[v1,v2,...]'."""
+    return "[" + ",".join(f"{v:.5f}" for v in vector) + "]"
+
+def truncate_matryoshka(vector: List[float], target_dim: int) -> List[float]:
+    """Matryoshka representation learning truncation with unit L2 re-normalization."""
+    if target_dim >= len(vector):
+        return list(vector)
+    trunc = vector[:target_dim]
+    norm_sq = sum(v * v for v in trunc)
+    if norm_sq > 0.0:
+        sqrt_norm = norm_sq ** 0.5
+        return [v / sqrt_norm for v in trunc]
+    return trunc
+
+def quantize_binary(vector: List[float]) -> str:
+    """1-bit binary vector quantization: sign-based thresholding (v >= 0 ? '1' : '0')."""
+    return "".join("1" if v >= 0.0 else "0" for v in vector)
+
+

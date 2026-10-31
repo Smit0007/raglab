@@ -27,15 +27,18 @@ public class IngestionOutboxRelay {
     private final IngestionOutboxRepository outboxRepository;
     private final KafkaTemplate<String, Object> kafkaTemplate;
     private final ObjectMapper objectMapper;
+    private final com.raglab.application.service.cache.RCacheService rCacheService;
 
     public IngestionOutboxRelay(
         IngestionOutboxRepository outboxRepository,
         org.springframework.beans.factory.ObjectProvider<KafkaTemplate<String, Object>> kafkaTemplateProvider,
-        ObjectMapper objectMapper
+        ObjectMapper objectMapper,
+        com.raglab.application.service.cache.RCacheService rCacheService
     ) {
         this.outboxRepository = outboxRepository;
         this.kafkaTemplate = kafkaTemplateProvider.getIfAvailable();
         this.objectMapper = objectMapper;
+        this.rCacheService = rCacheService;
     }
 
     @Scheduled(fixedDelayString = "${raglab.outbox.poll-interval-ms:500}")
@@ -46,6 +49,19 @@ public class IngestionOutboxRelay {
 
         for (IngestionOutboxEntity record : pending) {
             try {
+                if ("CACHE_TENANT_INVALIDATE".equals(record.getEventType())) {
+                    if (rCacheService != null && rCacheService.isAvailable()) {
+                        rCacheService.invalidateTenant(record.getTenantId());
+                        record.setPublished(true);
+                        outboxRepository.save(record);
+                        log.info("Relayed durable cache invalidation outbox event id={} for tenant={}", record.getId(), record.getTenantId());
+                    } else {
+                        log.warn("RCache currently unavailable; retrying cache invalidation outbox event id={} on next tick", record.getId());
+                        break;
+                    }
+                    continue;
+                }
+
                 String key = record.getTenantId().toString();
                 String payloadJson = objectMapper.writeValueAsString(record.getPayload());
 

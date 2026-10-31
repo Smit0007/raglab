@@ -35,6 +35,8 @@ public class DocumentIngestionService {
     private final com.raglab.domain.repository.TenantRepository tenantRepository;
     private final com.raglab.application.service.embedding.MultiSpaceEmbeddingService multiSpaceEmbeddingService;
     private final com.raglab.domain.repository.IngestionOutboxRepository outboxRepository;
+    private final com.raglab.application.service.cache.TransactionalCacheInvalidationService cacheInvalidationService;
+    private final com.raglab.application.service.security.ContentGuardrailService guardrailService;
     private final long maxFileSize;
 
     public DocumentIngestionService(
@@ -46,6 +48,8 @@ public class DocumentIngestionService {
         com.raglab.domain.repository.TenantRepository tenantRepository,
         com.raglab.application.service.embedding.MultiSpaceEmbeddingService multiSpaceEmbeddingService,
         com.raglab.domain.repository.IngestionOutboxRepository outboxRepository,
+        com.raglab.application.service.cache.TransactionalCacheInvalidationService cacheInvalidationService,
+        com.raglab.application.service.security.ContentGuardrailService guardrailService,
         @Value("${raglab.ingestion.max-file-size:20971520}") long maxFileSize // 20 MB
     ) {
         this.extractors = extractors;
@@ -56,6 +60,8 @@ public class DocumentIngestionService {
         this.tenantRepository = tenantRepository;
         this.multiSpaceEmbeddingService = multiSpaceEmbeddingService;
         this.outboxRepository = outboxRepository;
+        this.cacheInvalidationService = cacheInvalidationService;
+        this.guardrailService = guardrailService;
         this.maxFileSize = maxFileSize;
     }
 
@@ -167,7 +173,9 @@ public class DocumentIngestionService {
         List<DocumentChunkEntity> chunkEntities = new ArrayList<>();
 
         for (ChunkSpec spec : chunkSpecs) {
-            float[] vector = embeddingProvider.generateEmbedding(spec.content());
+            String sanitizedContent = guardrailService != null ? guardrailService.redactPii(spec.content()) : spec.content();
+
+            float[] vector = embeddingProvider.generateEmbedding(sanitizedContent);
             if (vector == null || vector.length != embeddingProvider.getDimension()) {
                 document.setStatus("FAILED");
                 document.setErrorMessage("Embedding generation returned invalid vector dimension");
@@ -181,7 +189,7 @@ public class DocumentIngestionService {
                 document.getId(),
                 tenantId,
                 spec.chunkIndex(),
-                spec.content(),
+                sanitizedContent,
                 spec.tokenCount(),
                 vectorString,
                 spec.metadata()
@@ -207,16 +215,31 @@ public class DocumentIngestionService {
 
         // 6. Record Transactional Outbox Event (ADR-015 / Phase 10)
         Map<String, Object> outboxPayload = new HashMap<>();
+        outboxPayload.put("jobId", "job_" + document.getId());
         outboxPayload.put("documentId", document.getId());
         outboxPayload.put("tenantId", tenantId);
         outboxPayload.put("filename", document.getFilename());
+        outboxPayload.put("contentType", document.getContentType());
+        outboxPayload.put("fileSizeBytes", document.getFileSizeBytes());
+        outboxPayload.put("sourcePath", document.getStoragePath());
         outboxPayload.put("chunkCount", savedChunks.size());
         outboxPayload.put("timestamp", System.currentTimeMillis());
+        if (extractedDoc != null && extractedDoc.pages() != null && !extractedDoc.pages().isEmpty()) {
+            StringBuilder fullText = new StringBuilder();
+            for (var page : extractedDoc.pages()) {
+                fullText.append(page.content()).append("\n");
+            }
+            outboxPayload.put("textContent", fullText.toString().trim());
+        }
         outboxRepository.save(new com.raglab.domain.entity.IngestionOutboxEntity(tenantId, "DOCUMENT_INGESTED", outboxPayload));
 
         document.setStatus("COMPLETED");
         document.setErrorMessage(null);
         document = documentRepository.save(document);
+
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(tenantId);
+        }
 
         long processingDuration = System.currentTimeMillis() - startTime;
         log.info("Successfully ingested document '{}' (id={}) with {} chunks in {} ms",

@@ -41,11 +41,15 @@ class Phase41DocumentIngestionIntegrationTests {
 
     private UUID tenant1Id;
     private UUID tenant2Id;
+    private String apiKey1;
+    private String apiKey2;
 
     @BeforeEach
     void setUp() {
-        TenantEntity t1 = tenantRepository.save(new TenantEntity("Tenant Alpha", UUID.randomUUID().toString()));
-        TenantEntity t2 = tenantRepository.save(new TenantEntity("Tenant Beta", UUID.randomUUID().toString()));
+        apiKey1 = "raglab_test_key_phase41_t1_" + UUID.randomUUID();
+        apiKey2 = "raglab_test_key_phase41_t2_" + UUID.randomUUID();
+        TenantEntity t1 = tenantRepository.save(new TenantEntity("Tenant Alpha", com.raglab.infrastructure.security.ApiKeyAuthenticationFilter.hashKey(apiKey1)));
+        TenantEntity t2 = tenantRepository.save(new TenantEntity("Tenant Beta", com.raglab.infrastructure.security.ApiKeyAuthenticationFilter.hashKey(apiKey2)));
         tenant1Id = t1.getId();
         tenant2Id = t2.getId();
     }
@@ -66,6 +70,7 @@ class Phase41DocumentIngestionIntegrationTests {
         // 2. Upload via POST /api/v1/documents/upload
         String uploadRespStr = mockMvc.perform(multipart("/api/v1/documents/upload")
                 .file(file)
+                .header("X-API-Key", apiKey1)
                 .header("X-Tenant-ID", tenant1Id.toString()))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.documentId").isNotEmpty())
@@ -82,6 +87,7 @@ class Phase41DocumentIngestionIntegrationTests {
 
         // 3. Verify GET /api/v1/documents/{id}
         mockMvc.perform(get("/api/v1/documents/" + docId)
+                .header("X-API-Key", apiKey1)
                 .header("X-Tenant-ID", tenant1Id.toString()))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.id", is(docId.toString())))
@@ -90,6 +96,7 @@ class Phase41DocumentIngestionIntegrationTests {
 
         // 4. Verify Tenant Isolation on Document Details
         mockMvc.perform(get("/api/v1/documents/" + docId)
+                .header("X-API-Key", apiKey2)
                 .header("X-Tenant-ID", tenant2Id.toString()))
             .andExpect(status().isNotFound());
 
@@ -108,6 +115,7 @@ class Phase41DocumentIngestionIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/query")
+                .header("X-API-Key", apiKey1)
                 .header("X-Tenant-ID", tenant1Id.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(queryReq)))
@@ -133,6 +141,7 @@ class Phase41DocumentIngestionIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/query")
+                .header("X-API-Key", apiKey2)
                 .header("X-Tenant-ID", tenant2Id.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(queryReqTenant2)))
@@ -142,10 +151,12 @@ class Phase41DocumentIngestionIntegrationTests {
 
         // 7. Verify DELETE /api/v1/documents/{id} and cascade chunk deletion
         mockMvc.perform(delete("/api/v1/documents/" + docId)
+                .header("X-API-Key", apiKey1)
                 .header("X-Tenant-ID", tenant1Id.toString()))
             .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/api/v1/documents/" + docId)
+                .header("X-API-Key", apiKey1)
                 .header("X-Tenant-ID", tenant1Id.toString()))
             .andExpect(status().isNotFound());
     }
@@ -161,16 +172,17 @@ class Phase41DocumentIngestionIntegrationTests {
             "Some confidential data".getBytes()
         );
 
+        // Client passes a valid API key for tenant 1, but attempts to forge X-Tenant-ID as another tenant -> 403 Forbidden
         mockMvc.perform(multipart("/api/v1/documents/upload")
                 .file(file)
+                .header("X-API-Key", apiKey1)
                 .header("X-Tenant-ID", nonExistentTenant.toString()))
             .andExpect(status().isForbidden())
-            .andExpect(jsonPath("$.status", is(403)))
-            .andExpect(jsonPath("$.message", containsString("Tenant not found or unauthorized")));
+            .andExpect(jsonPath("$.status", is(403)));
     }
 
     @Test
-    @DisplayName("Validation: Reject upload when X-Tenant-ID header is missing with 400 Bad Request")
+    @DisplayName("Validation: Accept upload when X-Tenant-ID header is missing because API key establishes tenant context")
     void testUploadMissingTenantHeaderRejected() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
             "file",
@@ -179,11 +191,12 @@ class Phase41DocumentIngestionIntegrationTests {
             "Valid text file content".getBytes()
         );
 
+        // When X-Tenant-ID header is omitted, the authenticated API key securely establishes tenant context
         mockMvc.perform(multipart("/api/v1/documents/upload")
-                .file(file))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.status", is(400)))
-            .andExpect(jsonPath("$.message", containsString("X-Tenant-ID")));
+                .file(file)
+                .header("X-API-Key", apiKey1))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.documentId").isNotEmpty());
     }
 
     private byte[] createSamplePdf(String text) throws Exception {

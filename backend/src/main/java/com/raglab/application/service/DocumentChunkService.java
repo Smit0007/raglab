@@ -3,6 +3,7 @@ package com.raglab.application.service;
 import com.pgvector.PGvector;
 import com.raglab.application.dto.ChunkResponse;
 import com.raglab.application.dto.CreateChunkRequest;
+import com.raglab.application.service.cache.TransactionalCacheInvalidationService;
 import com.raglab.domain.entity.DocumentChunkEntity;
 import com.raglab.domain.repository.DocumentChunkRepository;
 import org.springframework.stereotype.Service;
@@ -17,9 +18,14 @@ import java.util.UUID;
 public class DocumentChunkService {
 
     private final DocumentChunkRepository chunkRepository;
+    private final TransactionalCacheInvalidationService cacheInvalidationService;
 
-    public DocumentChunkService(DocumentChunkRepository chunkRepository) {
+    public DocumentChunkService(
+        DocumentChunkRepository chunkRepository,
+        TransactionalCacheInvalidationService cacheInvalidationService
+    ) {
         this.chunkRepository = chunkRepository;
+        this.cacheInvalidationService = cacheInvalidationService;
     }
 
     public ChunkResponse createChunk(CreateChunkRequest request) {
@@ -49,6 +55,9 @@ public class DocumentChunkService {
         );
 
         DocumentChunkEntity saved = chunkRepository.save(entity);
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(request.tenantId());
+        }
         return toResponse(saved);
     }
 
@@ -58,8 +67,20 @@ public class DocumentChunkService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<ChunkResponse> getChunk(UUID chunkId, UUID tenantId) {
+        return chunkRepository.findByIdAndTenantId(chunkId, tenantId).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
     public List<ChunkResponse> getChunksByDocumentId(UUID documentId) {
         return chunkRepository.findAllByDocumentIdOrderByChunkIndexAsc(documentId).stream()
+            .map(this::toResponse)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ChunkResponse> getChunksByDocumentId(UUID documentId, UUID tenantId) {
+        return chunkRepository.findAllByTenantIdAndDocumentIdOrderByChunkIndexAsc(tenantId, documentId).stream()
             .map(this::toResponse)
             .toList();
     }
@@ -74,11 +95,39 @@ public class DocumentChunkService {
             entity.setEmbedding(null);
         }
 
-        return toResponse(chunkRepository.save(entity));
+        DocumentChunkEntity saved = chunkRepository.save(entity);
+        if (cacheInvalidationService != null && saved.getTenantId() != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(saved.getTenantId());
+        }
+        return toResponse(saved);
+    }
+
+    public ChunkResponse updateEmbedding(UUID chunkId, UUID tenantId, float[] embedding) {
+        DocumentChunkEntity entity = chunkRepository.findByIdAndTenantId(chunkId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Chunk not found with ID: " + chunkId));
+
+        if (embedding != null) {
+            entity.setEmbedding(new PGvector(embedding).getValue());
+        } else {
+            entity.setEmbedding(null);
+        }
+
+        DocumentChunkEntity saved = chunkRepository.save(entity);
+        if (cacheInvalidationService != null) {
+            cacheInvalidationService.invalidateTenantAfterCommit(tenantId);
+        }
+        return toResponse(saved);
     }
 
     public void deleteChunksByDocumentId(UUID documentId) {
+        List<DocumentChunkEntity> existing = chunkRepository.findAllByDocumentIdOrderByChunkIndexAsc(documentId);
         chunkRepository.deleteAllByDocumentId(documentId);
+        if (cacheInvalidationService != null && !existing.isEmpty()) {
+            UUID tenantId = existing.get(0).getTenantId();
+            if (tenantId != null) {
+                cacheInvalidationService.invalidateTenantAfterCommit(tenantId);
+            }
+        }
     }
 
     private ChunkResponse toResponse(DocumentChunkEntity entity) {
