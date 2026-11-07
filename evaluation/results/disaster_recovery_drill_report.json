@@ -1,0 +1,20 @@
+{
+  "drill_name": "RAGLab Disaster Recovery & Backup Integrity Verification",
+  "timestamp": "2026-11-08T12:14:33.095758+00:00",
+  "status": "VERIFIED_SUCCESSFUL",
+  "artifacts": {
+    "postgres_backup": "data\\backups\\raglab_pg_backup_20261108_121429.sql",
+    "postgres_sha256": "4ccb8b3f7dee523b6cbafb7962ec472eac8b9402de2bdc1d59e9e4aaaf164a46",
+    "postgres_size_bytes": 10055496,
+    "rcache_backup": "data\\backups\\raglab_rcache_backup_20261108_121429.aof",
+    "rcache_sha256": "8ab37b07e94624c1cc5140cb204819bc93f572935ec64ffa09074991497d80ca",
+    "rcache_size_bytes": 78
+  },
+  "recovery_metrics": {
+    "rto_seconds": 2.42,
+    "rpo_policy": "< 1 second (ACID WAL + Outbox + AOF fsync)",
+    "restored_tables": 16,
+    "restored_documents": 2870,
+    "restored_chunks": 3304
+  }
+}

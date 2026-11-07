@@ -1,0 +1,156 @@
+{
+  "experiment_name": "Experiment 3: Long-Context Lost-in-the-Middle Stress Test",
+  "citation": "Liu et al., 2023 (TACL) / RAGLab Long-Context Stress Test",
+  "execution_mode": "REAL",
+  "classification": "EMPIRICALLY_VERIFIED",
+  "llm_provider": "gemini",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_trials_target": 150,
+  "total_trials_completed": 150,
+  "overall_accuracy": 1.0,
+  "quota_interrupted": false,
+  "token_consumption": {
+    "prompt_tokens": 591400,
+    "completion_tokens": 450,
+    "total_tokens": 591850
+  },
+  "latency_statistics_ms": {
+    "min": 961,
+    "mean": 2436.85,
+    "p50": 1492,
+    "p95": 8578,
+    "max": 21441
+  },
+  "context_length_summaries": {
+    "length_32": {
+      "total_passages": 32,
+      "trials_completed": 50,
+      "overall_accuracy": 1.0,
+      "middle_degradation_delta": 0.0,
+      "position_breakdown": [
+        {
+          "relative_position": 0.0,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 10072.8
+        },
+        {
+          "relative_position": 0.25,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 3894.8
+        },
+        {
+          "relative_position": 0.5,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1605.4
+        },
+        {
+          "relative_position": 0.75,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1994.5
+        },
+        {
+          "relative_position": 1.0,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1593.9
+        }
+      ]
+    },
+    "length_64": {
+      "total_passages": 64,
+      "trials_completed": 50,
+      "overall_accuracy": 1.0,
+      "middle_degradation_delta": 0.0,
+      "position_breakdown": [
+        {
+          "relative_position": 0.0,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1214.0
+        },
+        {
+          "relative_position": 0.25,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1600.9
+        },
+        {
+          "relative_position": 0.5,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1467.4
+        },
+        {
+          "relative_position": 0.75,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1551.0
+        },
+        {
+          "relative_position": 1.0,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 2002.2
+        }
+      ]
+    },
+    "length_128": {
+      "total_passages": 128,
+      "trials_completed": 50,
+      "overall_accuracy": 1.0,
+      "middle_degradation_delta": 0.0,
+      "position_breakdown": [
+        {
+          "relative_position": 0.0,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 2240.6
+        },
+        {
+          "relative_position": 0.25,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1776.3
+        },
+        {
+          "relative_position": 0.5,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1838.0
+        },
+        {
+          "relative_position": 0.75,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1749.4
+        },
+        {
+          "relative_position": 1.0,
+          "trials_completed": 10,
+          "successful_extractions": 10,
+          "accuracy": 1.0,
+          "average_latency_ms": 1951.5
+        }
+      ]
+    }
+  },
+  "executed_at": "2026-11-08T09:37:24.565476+00:00"
+}

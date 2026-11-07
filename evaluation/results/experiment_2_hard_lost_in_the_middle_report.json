@@ -1,0 +1,70 @@
+{
+  "experiment_name": "Experiment 2: Multi-Hop High-Distractor Lost in the Middle",
+  "citation": "Liu et al., 2023 (TACL) / RAGLab Challenging Multi-Hop Variant",
+  "execution_mode": "REAL",
+  "classification": "EMPIRICALLY_VERIFIED",
+  "llm_provider": "gemini",
+  "model_name": "gemini-3.5-flash-lite",
+  "total_passages": 20,
+  "distractor_count": 18,
+  "target_question": "What is the verified storage quantization compression ratio for the 256-dimension Matryoshka configuration?",
+  "ground_truth_answer": "4.8x",
+  "total_trials_target": 50,
+  "total_trials_completed": 50,
+  "overall_accuracy": 1.0,
+  "token_consumption": {
+    "prompt_tokens": 45300,
+    "completion_tokens": 200,
+    "total_tokens": 45500
+  },
+  "latency_statistics_ms": {
+    "min": 806,
+    "mean": 6133.86,
+    "p50": 7899,
+    "p95": 12025,
+    "max": 15643
+  },
+  "position_breakdown": [
+    {
+      "relative_position": 0.0,
+      "trials_completed": 10,
+      "trials_required": 10,
+      "successful_extractions": 10,
+      "accuracy": 1.0,
+      "average_latency_ms": 7802.2
+    },
+    {
+      "relative_position": 0.25,
+      "trials_completed": 10,
+      "trials_required": 10,
+      "successful_extractions": 10,
+      "accuracy": 1.0,
+      "average_latency_ms": 5173.8
+    },
+    {
+      "relative_position": 0.5,
+      "trials_completed": 10,
+      "trials_required": 10,
+      "successful_extractions": 10,
+      "accuracy": 1.0,
+      "average_latency_ms": 5198.1
+    },
+    {
+      "relative_position": 0.75,
+      "trials_completed": 10,
+      "trials_required": 10,
+      "successful_extractions": 10,
+      "accuracy": 1.0,
+      "average_latency_ms": 5281.1
+    },
+    {
+      "relative_position": 1.0,
+      "trials_completed": 10,
+      "trials_required": 10,
+      "successful_extractions": 10,
+      "accuracy": 1.0,
+      "average_latency_ms": 7214.1
+    }
+  ],
+  "executed_at": "2026-11-08T08:31:13.804309+00:00"
+}

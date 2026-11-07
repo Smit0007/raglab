@@ -1,0 +1,4 @@
+Experiment,Classification,Citation,ExecutedAt,Recall@5_Base,Recall@5_Exp,MRR_Base,MRR_Exp,nDCG@5_Base,nDCG@5_Exp,HypothesisMet
+HyDE: Hypothetical Document Embeddings,MOCK_VALIDATION,"Gao et al., 2022 (Precise Zero-Shot Dense Retrieval without Relevance Labels)",2026-11-07T18:17:06.134582Z,1.0,0.0,1.0,0.0,1.0,0.0,False
+Reciprocal Rank Fusion (RRF),MOCK_VALIDATION,"Cormack et al., 2009 (Reciprocal Rank Fusion outperforms Condorcet and individual IR systems)",2026-11-07T18:17:06.569262900Z,1.0,0.0,1.0,0.0,1.0,0.0,False
+Lost in the Middle: How Language Models Use Long Contexts,MOCK_VALIDATION,"Liu et al., 2023 (Transactions of the Association for Computational Linguistics)",2026-11-07T18:17:06.975870400Z,N/A,N/A,N/A,N/A,N/A,N/A,True

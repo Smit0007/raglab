@@ -1,0 +1,6 @@
+{"query_id": "q1", "query": "What is pgvector?", "gold_doc_id": "doc_pgvector", "difficulty": "simple"}
+{"query_id": "q2", "query": "How does HNSW graph navigation work?", "gold_doc_id": "doc_hnsw", "difficulty": "complex"}
+{"query_id": "q3", "query": "What is the purpose of reciprocal rank fusion (RRF)?", "gold_doc_id": "doc_rrf", "difficulty": "medium"}
+{"query_id": "q4", "query": "Explain Hypothetical Document Embeddings (HyDE)", "gold_doc_id": "doc_hyde", "difficulty": "complex"}
+{"query_id": "q5", "query": "How does context placement affect recall in Lost in the Middle?", "gold_doc_id": "doc_lost_middle", "difficulty": "complex"}
+

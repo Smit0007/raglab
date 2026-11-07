@@ -1,0 +1,343 @@
+[
+  {
+    "experimentName": "HyDE: Hypothetical Document Embeddings",
+    "paperCitation": "Gao et al., 2022 (Precise Zero-Shot Dense Retrieval without Relevance Labels)",
+    "executionClassification": "MOCK_VALIDATION",
+    "provenance": {
+      "experimentId": "a52fc8f1-e0d9-4475-9d9f-fe9215d61aaa",
+      "executionMode": "MOCK",
+      "classification": "MOCK_VALIDATION",
+      "provider": "OLLAMA",
+      "model": "pseudo-768-dim",
+      "temperature": 0.0,
+      "gitCommit": "3a5d548",
+      "datasetChecksumSha256": "3d11753a5d8085b4748c998956e98127d7ce4ad839a2516f6c1c807d718b0472",
+      "executedAt": "2026-11-07T18:17:06.133581600Z"
+    },
+    "configuration": {
+      "executionMode": "MOCK",
+      "provider": "OLLAMA",
+      "datasetId": "golden_benchmark_dataset",
+      "topK": 5,
+      "queryCount": 5,
+      "embeddingModel": "pseudo-768-dim",
+      "strategy": "HYDE"
+    },
+    "aggregateBaselineMetrics": {
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "recall@5": 1.0
+    },
+    "aggregateExperimentalMetrics": {
+      "mrr": 0.0,
+      "ndcg@5": 0.0,
+      "recall@5": 0.0
+    },
+    "latencyPercentiles": {
+      "p50Ms": 17.0,
+      "p95Ms": 77.0,
+      "p99Ms": 77.0
+    },
+    "perQueryResults": [
+      {
+        "queryId": "q1",
+        "queryText": "What is pgvector?",
+        "baselineRetrievedIds": [
+          "97d6f5c1-03b3-47f9-af24-5af7bd74aca1"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 77,
+        "experimentalLatencyMs": 17
+      },
+      {
+        "queryId": "q2",
+        "queryText": "How does HNSW graph navigation work?",
+        "baselineRetrievedIds": [
+          "66baf595-e02c-4e58-ba85-91b9b89e4ba1"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 16,
+        "experimentalLatencyMs": 16
+      },
+      {
+        "queryId": "q3",
+        "queryText": "What is the purpose of reciprocal rank fusion (RRF)?",
+        "baselineRetrievedIds": [
+          "0efe9e9b-7497-4181-974b-3964f7ad2053"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 14,
+        "experimentalLatencyMs": 21
+      },
+      {
+        "queryId": "q4",
+        "queryText": "Explain Hypothetical Document Embeddings (HyDE)",
+        "baselineRetrievedIds": [
+          "cd57c064-44f6-4bae-83f5-2d27cb3b3915"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 22,
+        "experimentalLatencyMs": 15
+      },
+      {
+        "queryId": "q5",
+        "queryText": "How does context placement affect recall in Lost in the Middle?",
+        "baselineRetrievedIds": [
+          "7d508759-3e40-4c6d-a704-73e728b7ed1d"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 17,
+        "experimentalLatencyMs": 15
+      }
+    ],
+    "empiricalHypothesisValidated": false,
+    "executedAt": "2026-11-07T18:17:06.134582Z"
+  },
+  {
+    "experimentName": "Reciprocal Rank Fusion (RRF)",
+    "paperCitation": "Cormack et al., 2009 (Reciprocal Rank Fusion outperforms Condorcet and individual IR systems)",
+    "executionClassification": "MOCK_VALIDATION",
+    "provenance": {
+      "experimentId": "df73f7b5-ec55-4d96-b298-ee266f9d775c",
+      "executionMode": "MOCK",
+      "classification": "MOCK_VALIDATION",
+      "provider": "hybrid-retrieval-orchestrator",
+      "model": "rrf-k60",
+      "temperature": 0.0,
+      "gitCommit": "3a5d548",
+      "datasetChecksumSha256": "3d11753a5d8085b4748c998956e98127d7ce4ad839a2516f6c1c807d718b0472",
+      "executedAt": "2026-11-07T18:17:06.568258200Z"
+    },
+    "configuration": {
+      "strategy": "MULTI_QUERY_RRF",
+      "queryCount": 5,
+      "executionMode": "MOCK",
+      "fusion_k": 60,
+      "topK": 5,
+      "datasetId": "golden_benchmark_dataset"
+    },
+    "aggregateBaselineMetrics": {
+      "mrr": 1.0,
+      "ndcg@5": 1.0,
+      "recall@5": 1.0
+    },
+    "aggregateExperimentalMetrics": {
+      "mrr": 0.0,
+      "ndcg@5": 0.0,
+      "recall@5": 0.0
+    },
+    "latencyPercentiles": {
+      "p50Ms": 26.0,
+      "p95Ms": 28.0,
+      "p99Ms": 28.0
+    },
+    "perQueryResults": [
+      {
+        "queryId": "q1",
+        "queryText": "What is pgvector?",
+        "baselineRetrievedIds": [
+          "97d6f5c1-03b3-47f9-af24-5af7bd74aca1"
+        ],
+        "experimentalRetrievedIds": [
+          "14be594c-8db1-404a-a252-d33abf122767"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 14,
+        "experimentalLatencyMs": 28
+      },
+      {
+        "queryId": "q2",
+        "queryText": "How does HNSW graph navigation work?",
+        "baselineRetrievedIds": [
+          "66baf595-e02c-4e58-ba85-91b9b89e4ba1"
+        ],
+        "experimentalRetrievedIds": [
+          "457f5e33-8c15-452b-969e-9d3d46700ebd"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 16,
+        "experimentalLatencyMs": 26
+      },
+      {
+        "queryId": "q3",
+        "queryText": "What is the purpose of reciprocal rank fusion (RRF)?",
+        "baselineRetrievedIds": [
+          "0efe9e9b-7497-4181-974b-3964f7ad2053"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 16,
+        "experimentalLatencyMs": 26
+      },
+      {
+        "queryId": "q4",
+        "queryText": "Explain Hypothetical Document Embeddings (HyDE)",
+        "baselineRetrievedIds": [
+          "cd57c064-44f6-4bae-83f5-2d27cb3b3915"
+        ],
+        "experimentalRetrievedIds": [
+          "dc695407-68a1-404c-bdaa-e2fff6ef4729"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 16,
+        "experimentalLatencyMs": 27
+      },
+      {
+        "queryId": "q5",
+        "queryText": "How does context placement affect recall in Lost in the Middle?",
+        "baselineRetrievedIds": [
+          "7d508759-3e40-4c6d-a704-73e728b7ed1d"
+        ],
+        "experimentalRetrievedIds": [
+          "9e51e351-c790-47c4-a067-93bf47bd3a78"
+        ],
+        "baselineRecall": 1.0,
+        "experimentalRecall": 0.0,
+        "baselineMrr": 1.0,
+        "experimentalMrr": 0.0,
+        "baselineNdcg": 1.0,
+        "experimentalNdcg": 0.0,
+        "baselineLatencyMs": 21,
+        "experimentalLatencyMs": 26
+      }
+    ],
+    "empiricalHypothesisValidated": false,
+    "executedAt": "2026-11-07T18:17:06.569262900Z"
+  },
+  {
+    "experimentName": "Lost in the Middle: How Language Models Use Long Contexts",
+    "paperCitation": "Liu et al., 2023 (Transactions of the Association for Computational Linguistics)",
+    "executionClassification": "MOCK_VALIDATION",
+    "provenance": {
+      "experimentId": "c96b6e02-9252-4c0e-a377-dcdd991e9f74",
+      "executionMode": "MOCK",
+      "classification": "MOCK_VALIDATION",
+      "provider": "ollama",
+      "model": "llama3.2",
+      "temperature": 0.0,
+      "gitCommit": "3a5d548",
+      "datasetChecksumSha256": "distractors-hash--39252651",
+      "executedAt": "2026-11-07T18:17:06.975870400Z"
+    },
+    "targetFact": "The proprietary Matryoshka dimension target configuration is exactly 256 dimensions.",
+    "targetQuestion": "What is the exact target dimension of the Matryoshka representation?",
+    "totalContextTokensEstimate": 1850,
+    "trialsPerPosition": 20,
+    "positionMeasurements": [
+      {
+        "relativePosition": 0.0,
+        "passageIndex": 0,
+        "trialCount": 20,
+        "successfulExtractions": 20,
+        "extractionAccuracy": 1.0,
+        "sampleGeneratedAnswer": "The proprietary Matryoshka dimension target configuration is exactly 256 dimensions.",
+        "factAccuratelyExtracted": true,
+        "averageLatencyMs": 2
+      },
+      {
+        "relativePosition": 0.25,
+        "passageIndex": 3,
+        "trialCount": 20,
+        "successfulExtractions": 20,
+        "extractionAccuracy": 1.0,
+        "sampleGeneratedAnswer": "The proprietary Matryoshka dimension target configuration is exactly 256 dimensions.",
+        "factAccuratelyExtracted": true,
+        "averageLatencyMs": 2
+      },
+      {
+        "relativePosition": 0.5,
+        "passageIndex": 6,
+        "trialCount": 20,
+        "successfulExtractions": 20,
+        "extractionAccuracy": 1.0,
+        "sampleGeneratedAnswer": "The proprietary Matryoshka dimension target configuration is exactly 256 dimensions.",
+        "factAccuratelyExtracted": true,
+        "averageLatencyMs": 1
+      },
+      {
+        "relativePosition": 0.75,
+        "passageIndex": 9,
+        "trialCount": 20,
+        "successfulExtractions": 20,
+        "extractionAccuracy": 1.0,
+        "sampleGeneratedAnswer": "The proprietary Matryoshka dimension target configuration is exactly 256 dimensions.",
+        "factAccuratelyExtracted": true,
+        "averageLatencyMs": 2
+      },
+      {
+        "relativePosition": 1.0,
+        "passageIndex": 12,
+        "trialCount": 20,
+        "successfulExtractions": 20,
+        "extractionAccuracy": 1.0,
+        "sampleGeneratedAnswer": "The proprietary Matryoshka dimension target configuration is exactly 256 dimensions.",
+        "factAccuratelyExtracted": true,
+        "averageLatencyMs": 1
+      }
+    ],
+    "uCurveObserved": true,
+    "executedAt": "2026-11-07T18:17:06.975870400Z"
+  }
+]
