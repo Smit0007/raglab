@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "raglab.fullname" . }}-rcache
+  labels:
+    {{- include "raglab.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rcache
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - port: 16380
+      targetPort: 16380
+      protocol: TCP
+      name: rcp
+  selector:
+    {{- include "raglab.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: rcache
+

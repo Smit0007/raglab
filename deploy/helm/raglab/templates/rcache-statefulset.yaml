@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "raglab.fullname" . }}-rcache
+  labels:
+    {{- include "raglab.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rcache
+spec:
+  serviceName: {{ include "raglab.fullname" . }}-rcache
+  replicas: {{ .Values.rcache.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "raglab.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: rcache
+  template:
+    metadata:
+      labels:
+        {{- include "raglab.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: rcache
+    spec:
+      containers:
+        - name: rcache
+          image: "{{ .Values.rcache.image.repository | default "raglab/rcache" }}:{{ .Values.rcache.image.tag | default "latest" }}"
+          imagePullPolicy: {{ .Values.rcache.image.pullPolicy | default "IfNotPresent" }}
+          ports:
+            - name: rcp
+              containerPort: 16380
+              protocol: TCP
+          command: ["java", "-cp", "/app/rcache.jar", "com.raglab.rcache.RCacheApplication", "16380"]
+          volumeMounts:
+            - name: rcache-data
+              mountPath: /data/rcache
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: 1000m
+              memory: 2Gi
+  volumeClaimTemplates:
+    - metadata:
+        name: rcache-data
+      spec:
+        accessModes: [ "ReadWriteOnce" ]
+        resources:
+          requests:
+            storage: {{ .Values.rcache.storage.size | default "10Gi" }}
+
