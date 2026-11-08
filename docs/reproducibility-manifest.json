@@ -1,0 +1,73 @@
+{
+  "manifestVersion": "1.0.0",
+  "phase": "Phase 23: Research Paper Reproduction Benchmarks",
+  "timestamp": "2026-11-07T18:17:06Z",
+  "system": {
+    "gitCommit": "3a5d548fa52b2dab4fb33925497f3020dcd9c6d1",
+    "gitBranch": "master",
+    "runtimeEnvironment": {
+      "javaVersion": "25.0.2",
+      "springBootVersion": "3.3.4",
+      "os": "Windows 11",
+      "postgresqlVersion": "16.15 (Debian 16.15-1.pgdg120+1)",
+      "pgvectorExtension": "0.7.4",
+      "rcachePort": 16380
+    }
+  },
+  "datasets": [
+    {
+      "datasetId": "golden_benchmark_dataset",
+      "path": "evaluation/datasets/golden_benchmark_dataset.jsonl",
+      "fileSha256": "b7805f21b2aa2c52235df6c7800f72fc03d4a3a44d6d1b2e33d0a0e4e20a53e7",
+      "contentSha256": "3d11753a5d8085b4748c998956e98127d7ce4ad839a2516f6c1c807d718b0472",
+      "caseCount": 5,
+      "format": "JSONL",
+      "schema": {
+        "requiredFields": ["query_id", "query", "gold_doc_id", "difficulty"]
+      }
+    }
+  ],
+  "experiments": [
+    {
+      "experimentName": "HyDE: Hypothetical Document Embeddings",
+      "citation": "Gao et al., 2022 (Precise Zero-Shot Dense Retrieval without Relevance Labels)",
+      "executionMode": "MOCK",
+      "executionClassification": "MOCK_VALIDATION",
+      "topK": 5,
+      "targetDimensions": 768,
+      "evaluationMetrics": ["Recall@5", "MRR", "nDCG@5", "Latency (p50/p95/p99)"],
+      "reproducibilityCommand": "python evaluation/harnesses/benchmark_research_papers.py"
+    },
+    {
+      "experimentName": "Reciprocal Rank Fusion (RRF)",
+      "citation": "Cormack et al., 2009 (Reciprocal Rank Fusion outperforms Condorcet and individual IR systems)",
+      "executionMode": "MOCK",
+      "executionClassification": "MOCK_VALIDATION",
+      "topK": 5,
+      "fusionConstantK": 60,
+      "evaluationMetrics": ["Recall@5", "MRR", "nDCG@5", "Latency (p50/p95/p99)"],
+      "reproducibilityCommand": "python evaluation/harnesses/benchmark_research_papers.py"
+    },
+    {
+      "experimentName": "Lost in the Middle: How Language Models Use Long Contexts",
+      "citation": "Liu et al., 2023 (Transactions of the Association for Computational Linguistics)",
+      "executionMode": "MOCK",
+      "executionClassification": "MOCK_VALIDATION",
+      "positionsEvaluated": [0.0, 0.25, 0.50, 0.75, 1.0],
+      "trialsPerPosition": 20,
+      "totalContextTokensEstimate": 1850,
+      "reproducibilityCommand": "python evaluation/harnesses/benchmark_research_papers.py"
+    }
+  ],
+  "provenanceStandards": {
+    "zeroSilentFallback": true,
+    "strictRealModeException": "com.raglab.application.service.llm.LlmProviderUnavailableException",
+    "classificationHierarchy": [
+      "EMPIRICALLY_VERIFIED",
+      "PARTIALLY_EMPIRICAL_LOCAL_GATEWAY",
+      "MOCK_VALIDATION",
+      "BLOCKED"
+    ]
+  }
+}
+

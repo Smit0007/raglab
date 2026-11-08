@@ -35,10 +35,13 @@ class Phase2ApiControllerIntegrationTests {
     private TenantRepository tenantRepository;
 
     private UUID tenantId;
+    private String apiKey;
 
     @BeforeEach
     void setUp() {
-        TenantEntity tenant = tenantRepository.save(new TenantEntity("API Test Tenant", UUID.randomUUID().toString()));
+        apiKey = "raglab_test_key_phase2_" + UUID.randomUUID();
+        TenantEntity tenant = new TenantEntity("API Test Tenant", com.raglab.infrastructure.security.ApiKeyAuthenticationFilter.hashKey(apiKey));
+        tenant = tenantRepository.save(tenant);
         tenantId = tenant.getId();
     }
 
@@ -57,6 +60,7 @@ class Phase2ApiControllerIntegrationTests {
         );
 
         String docResponseStr = mockMvc.perform(post("/api/v1/documents")
+                .header("X-API-Key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(docReq)))
             .andExpect(status().isCreated())
@@ -71,6 +75,7 @@ class Phase2ApiControllerIntegrationTests {
 
         // 2. Patch document metadata via PATCH /api/v1/documents/{id}/metadata
         mockMvc.perform(patch("/api/v1/documents/{id}/metadata", docId)
+                .header("X-API-Key", apiKey)
                 .header("X-Tenant-ID", tenantId.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(Map.of("department", "AI Research", "version", "2.0"))))
@@ -93,6 +98,7 @@ class Phase2ApiControllerIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/chunks")
+                .header("X-API-Key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(chunkReq1)))
             .andExpect(status().isCreated())
@@ -114,6 +120,7 @@ class Phase2ApiControllerIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/chunks")
+                .header("X-API-Key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(chunkReq2)))
             .andExpect(status().isCreated());
@@ -132,6 +139,7 @@ class Phase2ApiControllerIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/search/vector")
+                .header("X-API-Key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(searchReq)))
             .andExpect(status().isOk())

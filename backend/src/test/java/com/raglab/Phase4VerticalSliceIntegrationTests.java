@@ -36,10 +36,13 @@ class Phase4VerticalSliceIntegrationTests {
     private TenantRepository tenantRepository;
 
     private UUID tenantId;
+    private String apiKey;
 
     @BeforeEach
     void setUp() {
-        TenantEntity tenant = tenantRepository.save(new TenantEntity("Phase 4 Tenant", UUID.randomUUID().toString()));
+        apiKey = "raglab_test_key_phase4_" + UUID.randomUUID();
+        TenantEntity tenant = new TenantEntity("Phase 4 Tenant", com.raglab.infrastructure.security.ApiKeyAuthenticationFilter.hashKey(apiKey));
+        tenant = tenantRepository.save(tenant);
         tenantId = tenant.getId();
     }
 
@@ -58,6 +61,7 @@ class Phase4VerticalSliceIntegrationTests {
         );
 
         String docRespStr = mockMvc.perform(post("/api/v1/documents")
+                .header("X-API-Key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(docReq)))
             .andExpect(status().isCreated())
@@ -82,6 +86,7 @@ class Phase4VerticalSliceIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/chunks")
+                .header("X-API-Key", apiKey)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(chunkReq)))
             .andExpect(status().isCreated())
@@ -102,6 +107,7 @@ class Phase4VerticalSliceIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/query")
+                .header("X-API-Key", apiKey)
                 .header("X-Tenant-ID", tenantId.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(queryReq)))
@@ -125,6 +131,7 @@ class Phase4VerticalSliceIntegrationTests {
         );
 
         mockMvc.perform(post("/api/v1/evaluations/run-retrieval")
+                .header("X-API-Key", apiKey)
                 .header("X-Tenant-ID", tenantId.toString())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(evalReq)))
