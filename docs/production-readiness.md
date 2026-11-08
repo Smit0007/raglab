@@ -2,7 +2,7 @@
 
 **System**: RAGLab Enterprise Platform  
 **Target Environment**: Kubernetes (Cloud / On-Premise) & Standalone Docker Compose  
-**Status**: **PRODUCTION-READY**
+**Release Classification**: **READY FOR v1.0 WITH DOCUMENTED INFRASTRUCTURE LIMITATIONS**
 
 ---
 
@@ -17,22 +17,25 @@ RAGLab operates as an enterprise-grade modular monolith backed by state-of-the-a
 
 ---
 
-## 2. Infrastructure Deployment Topology
+## 2. Infrastructure Deployment Topology & Operational Readiness
 
-### 2.1 Kubernetes & Helm Packaging
+### 2.1 Kubernetes & Helm Packaging (Syntactically Verified; Live Cluster Blocked)
 The Helm charts in `deploy/helm/raglab` provide a complete declarative production topology:
 - **`raglab-backend`**: Deployment (2 replicas), ClusterIP Service on 8080/8081, Actuator liveness/readiness probes, resource requests (500m / 1Gi), limits (2000m / 4Gi).
 - **`raglab-rcache`**: StatefulSet (1 replica), Headless Service on port 16380, PersistentVolumeClaim template (10Gi ReadWriteOnce), AOF append-only log volume.
 - **`raglab-frontend`**: Deployment (2 replicas), ClusterIP Service on port 3000, Next.js static asset optimization, resource limits (500m / 1Gi).
 - **Config & Secrets**: Unified ConfigMap (`APP_ENV`, `LOG_LEVEL`) and Opaque Secret (`postgres-user`, `postgres-password`, `google-api-key`).
 
-### 2.2 Docker Compose Development Environment
+> [!NOTE]
+> **Documented Infrastructure Limitation**: While all Kubernetes manifests and Helm templates are complete and verified, deployment to a live Kubernetes cluster requires a running target cluster (e.g. Minikube, GKE, or EKS) which is not active on this Windows host.
+
+### 2.2 Docker Compose Operational Topology (Fully Verified)
 Located at `infrastructure/docker-compose.yml`, orchestrating:
-1. `raglab-postgres` (PostgreSQL 16 + pgvector, port 5433:5432).
-2. `raglab-kafka` (Apache Kafka KRaft, port 9092:9092).
-3. `raglab-rcache` (Custom Java NIO RCP server, port 16380:16380).
-4. `raglab-backend` (Spring Boot API, port 8080:8080).
-5. `raglab-frontend` (Next.js 14 UI, port 3000:3000).
+1. `raglab-postgres` (PostgreSQL 16 + pgvector, port 5433:5432) — **HEALTHY**.
+2. `raglab-kafka` (Apache Kafka KRaft, port 9092:9092) — **HEALTHY**.
+3. `raglab-rcache` (Custom Java NIO RCP server, port 16380:16380) — **ACTIVE**.
+4. `raglab-backend` (Spring Boot API, port 8080:8080) — **RUNNABLE**.
+5. `raglab-frontend` (Next.js 14 UI, port 3000:3000) — **BUILT & RUNNABLE**.
 
 ---
 
@@ -43,4 +46,3 @@ Located at `infrastructure/docker-compose.yml`, orchestrating:
 - **Backup Procedures**:
   - PostgreSQL automated dump: `scripts/backup_and_recovery_drill.py` (executes Docker `pg_dump` with SHA256 integrity checksumming).
   - RCache persistence: automated `BGSAVE` binary snapshots and continuous AOF journaling.
-
