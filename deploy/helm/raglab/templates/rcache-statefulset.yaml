@@ -26,6 +26,23 @@ spec:
             - name: rcp
               containerPort: 16380
               protocol: TCP
+          env:
+            - name: RCACHE_PORT
+              value: "16380"
+            - name: RCACHE_HOST
+              value: "0.0.0.0"
+            - name: RCACHE_PERSISTENCE_ENABLED
+              value: "true"
+            - name: RCACHE_AOF_PATH
+              value: "/data/rcache/appendonly.aof"
+            - name: RCACHE_SNAPSHOT_PATH
+              value: "/data/rcache/dump.rcp"
+            - name: RCACHE_FSYNC
+              value: "EVERYSEC"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
           command: ["java", "-cp", "/app/rcache.jar", "com.raglab.rcache.RCacheApplication", "16380"]
           volumeMounts:
             - name: rcache-data

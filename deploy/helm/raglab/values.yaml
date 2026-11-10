@@ -1,33 +1,74 @@
-replicaCount: 3
+# Default values for raglab.
+# This is a YAML-formatted file.
 
-image:
-  repository: raglab/raglab-backend
-  pullPolicy: IfNotPresent
-  tag: "1.0.0"
+nameOverride: ""
+fullnameOverride: ""
+
+environment: "production"
+logLevel: "INFO"
+
+backend:
+  replicaCount: 2
+  springProfile: "prod"
+  image:
+    repository: raglab/raglab-backend
+    pullPolicy: IfNotPresent
+    tag: "1.0.0"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+
+frontend:
+  replicaCount: 2
+  image:
+    repository: raglab/raglab-frontend
+    pullPolicy: IfNotPresent
+    tag: "1.0.0"
+  service:
+    type: ClusterIP
+    port: 3000
+
+rcache:
+  replicaCount: 3
+  port: 16380
+  image:
+    repository: raglab/rcache
+    pullPolicy: IfNotPresent
+    tag: "1.0.0"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  storage:
+    size: 10Gi
+
+postgresql:
+  host: "raglab-postgres"
+  port: 5432
+  database: "raglab"
+  auth:
+    username: "postgres"
+    password: "postgrespassword"
+
+kafka:
+  bootstrapServers: "raglab-kafka:9092"
+
+secrets:
+  googleApiKey: ""
 
 service:
   type: ClusterIP
   port: 8080
 
-rcache:
-  replicas: 3
-  port: 16380
-  resources:
-    limits:
-      cpu: 2000m
-      memory: 4Gi
-    requests:
-      cpu: 500m
-      memory: 1Gi
-
-postgresql:
-  host: "raglab-postgres"
-  port: 5433
-  database: "raglab"
-
 autoscaling:
   enabled: true
-  minReplicas: 3
+  minReplicas: 2
   maxReplicas: 10
   targetCPUUtilizationPercentage: 80
-

@@ -6,7 +6,7 @@ metadata:
     {{- include "raglab.labels" . | nindent 4 }}
     app.kubernetes.io/component: backend
 spec:
-  type: {{ .Values.backend.service.type | default "ClusterIP" }}
+  type: {{ if and .Values.backend .Values.backend.service }}{{ .Values.backend.service.type | default "ClusterIP" }}{{ else }}ClusterIP{{ end }}
   ports:
     - port: 8080
       targetPort: 8080

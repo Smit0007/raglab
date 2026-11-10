@@ -20,6 +20,8 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +30,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.*;
@@ -38,6 +41,16 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("kafka-test")
 @TestPropertySource(locations = "classpath:application-kafka-test.properties")
 class Phase5To10EndToEndPipelineIntegrationTest {
+
+    @BeforeEach
+    void verifyKafkaBrokerRunning() {
+        boolean kafkaUp = false;
+        try (Socket socket = new Socket("localhost", 9092)) {
+            kafkaUp = true;
+        } catch (Exception ignored) {
+        }
+        Assumptions.assumeTrue(kafkaUp, "Kafka broker is not listening on localhost:9092; skipping live Kafka end-to-end integration test");
+    }
 
     @Autowired
     private DocumentIngestionService ingestionService;

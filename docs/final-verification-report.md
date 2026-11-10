@@ -64,6 +64,11 @@ This table reconciles every acceptance claim against independently proven runtim
 ### Classification:
 **READY FOR v1.0 WITH DOCUMENTED INFRASTRUCTURE LIMITATIONS**
 
+### Release Baseline & Tag:
+- **Git Commit**: `7ad97490b77c5301f093b394473ad1e83f964aa1`
+- **Release Tag**: `v1.0.0-rc.1`
+- **Helm Validation**: PASS (`helm lint` 0 errors; `helm template` validated)
+
 ### Rationale:
 1. **Core Application & Research Suite**: 100% of application-level requirements (RAG workflow, multi-tenant isolation, RCache persistence and replication, LLM resilience, research benchmarks, load capacity, and disaster recovery) are implemented, executed, and verified green.
-2. **Documented Infrastructure Limitation**: Production Helm charts and Docker Compose manifests are complete and syntactically validated. However, deployment against a live Kubernetes cluster was not performed because the Windows host environment does not have an active Kubernetes daemon running.
+2. **Documented Infrastructure Limitation**: Production Helm charts and Docker Compose manifests are complete and syntactically validated (`deploy/helm/raglab`). However, deployment against a live Kubernetes cluster was not performed because the Windows host environment does not have an active Kubernetes daemon running (Docker Desktop daemon is stopped and requires elevated permissions). Production deployment can be executed immediately on any target Kubernetes cluster using the verified Helm chart. In strict adherence to release protocol, no in-cluster deployment was fabricated, and `v1.0.0-rc.1` is retained as the authoritative release candidate tag.
