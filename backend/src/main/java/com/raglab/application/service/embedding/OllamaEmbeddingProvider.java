@@ -6,6 +6,7 @@ import com.raglab.application.service.RagRetrievalService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -16,6 +17,7 @@ import java.time.Duration;
 import java.util.*;
 
 @Component
+@ConditionalOnProperty(name = "raglab.embedding.provider", havingValue = "ollama", matchIfMissing = false)
 public class OllamaEmbeddingProvider implements EmbeddingProvider {
 
     private static final Logger log = LoggerFactory.getLogger(OllamaEmbeddingProvider.class);
