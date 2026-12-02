@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.raglab.application.dto.*;
 import com.raglab.application.service.citation.CitationResolver;
 import com.raglab.application.service.citation.CitationVerifier;
+import com.raglab.application.service.embedding.EmbeddingProvider;
 import com.raglab.application.service.llm.GroundedPromptAssembler;
 import com.raglab.application.service.llm.LlmClient;
 import com.raglab.application.service.llm.LlmGenerationRequest;
@@ -12,6 +13,7 @@ import com.raglab.application.service.retrieval.HybridRetrievalOrchestrator;
 import com.raglab.application.service.retrieval.ReciprocalRankFuser;
 import com.raglab.domain.entity.DocumentEntity;
 import com.raglab.domain.repository.DocumentRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,22 +34,53 @@ public class RagRetrievalService {
     private final com.raglab.infrastructure.telemetry.RaglabTelemetryService telemetryService;
     private final com.raglab.application.service.retrieval.QueryTransformationService queryTransformationService;
     private final ReciprocalRankFuser reciprocalRankFuser;
+    private final EmbeddingProvider embeddingProvider;
     private final ObjectMapper objectMapper;
 
     public RagRetrievalService(
-        VectorSearchService vectorSearchService,
-        HybridRetrievalOrchestrator hybridRetrievalOrchestrator,
-        DocumentRepository documentRepository,
-        com.raglab.application.service.cache.RCacheService rCacheService,
-        com.raglab.application.service.llm.CloudLlmGatewayService cloudLlmGatewayService,
-        GroundedPromptAssembler promptAssembler,
-        CitationResolver citationResolver,
-        CitationVerifier citationVerifier,
-        com.raglab.infrastructure.telemetry.RaglabTelemetryService telemetryService,
-        com.raglab.application.service.retrieval.QueryTransformationService queryTransformationService,
-        ReciprocalRankFuser reciprocalRankFuser,
-        ObjectMapper objectMapper
-    ) {
+            VectorSearchService vectorSearchService,
+            HybridRetrievalOrchestrator hybridRetrievalOrchestrator,
+            DocumentRepository documentRepository,
+            com.raglab.application.service.cache.RCacheService rCacheService,
+            com.raglab.application.service.llm.CloudLlmGatewayService cloudLlmGatewayService,
+            GroundedPromptAssembler promptAssembler,
+            CitationResolver citationResolver,
+            CitationVerifier citationVerifier,
+            com.raglab.infrastructure.telemetry.RaglabTelemetryService telemetryService,
+            com.raglab.application.service.retrieval.QueryTransformationService queryTransformationService,
+            ReciprocalRankFuser reciprocalRankFuser,
+            ObjectMapper objectMapper) {
+        this(
+                vectorSearchService,
+                hybridRetrievalOrchestrator,
+                documentRepository,
+                rCacheService,
+                cloudLlmGatewayService,
+                promptAssembler,
+                citationResolver,
+                citationVerifier,
+                telemetryService,
+                queryTransformationService,
+                reciprocalRankFuser,
+                null,
+                objectMapper);
+    }
+
+    @Autowired
+    public RagRetrievalService(
+            VectorSearchService vectorSearchService,
+            HybridRetrievalOrchestrator hybridRetrievalOrchestrator,
+            DocumentRepository documentRepository,
+            com.raglab.application.service.cache.RCacheService rCacheService,
+            com.raglab.application.service.llm.CloudLlmGatewayService cloudLlmGatewayService,
+            GroundedPromptAssembler promptAssembler,
+            CitationResolver citationResolver,
+            CitationVerifier citationVerifier,
+            com.raglab.infrastructure.telemetry.RaglabTelemetryService telemetryService,
+            com.raglab.application.service.retrieval.QueryTransformationService queryTransformationService,
+            ReciprocalRankFuser reciprocalRankFuser,
+            EmbeddingProvider embeddingProvider,
+            ObjectMapper objectMapper) {
         this.vectorSearchService = vectorSearchService;
         this.hybridRetrievalOrchestrator = hybridRetrievalOrchestrator;
         this.documentRepository = documentRepository;
@@ -59,6 +92,7 @@ public class RagRetrievalService {
         this.telemetryService = telemetryService;
         this.queryTransformationService = queryTransformationService;
         this.reciprocalRankFuser = reciprocalRankFuser;
+        this.embeddingProvider = embeddingProvider;
         this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
     }
 
@@ -73,8 +107,8 @@ public class RagRetrievalService {
         long startTime = System.currentTimeMillis();
 
         String strategy = (request.retrievalStrategy() != null && !request.retrievalStrategy().isBlank())
-            ? request.retrievalStrategy().trim().toUpperCase()
-            : "VECTOR";
+                ? request.retrievalStrategy().trim().toUpperCase()
+                : "VECTOR";
         String modelAlias = com.raglab.infrastructure.telemetry.RaglabTelemetryService.normalizeModel(request.model());
         String queryDigest = computeQueryDigest(request.query());
         int topK = (request.topK() != null && request.topK() > 0) ? request.topK() : 5;
@@ -84,21 +118,22 @@ public class RagRetrievalService {
         boolean allowCache = request.useCache() == null || Boolean.TRUE.equals(request.useCache());
 
         java.util.OptionalLong genOpt = (allowCache && rCacheService != null && rCacheService.isAvailable())
-            ? rCacheService.getTenantGeneration(request.tenantId())
-            : java.util.OptionalLong.empty();
+                ? rCacheService.getTenantGeneration(request.tenantId())
+                : java.util.OptionalLong.empty();
 
         String cacheKey = null;
         boolean cacheHit = false;
         if (allowCache && genOpt.isPresent() && rCacheService != null && rCacheService.isAvailable()) {
             long gen = genOpt.getAsLong();
-            cacheKey = "rag:query:" + request.tenantId() + ":v" + gen + ":" + strategy + ":" + modelAlias + ":" + topK + ":" + minScoreInt + ":" + queryDigest;
+            cacheKey = "rag:query:" + request.tenantId() + ":v" + gen + ":" + strategy + ":" + modelAlias + ":" + topK
+                    + ":" + minScoreInt + ":" + queryDigest;
             Optional<String> cachedRaw = rCacheService.get(cacheKey);
             if (cachedRaw.isPresent()) {
                 cacheHit = true;
                 if (telemetryService != null) {
                     telemetryService.recordCacheAccess("query_cache", true);
                 }
-                
+
                 String answer = cachedRaw.get();
                 List<CitationResponse> cachedCitations = List.of();
                 Map<String, Object> cachedMetrics = new LinkedHashMap<>();
@@ -126,11 +161,10 @@ public class RagRetrievalService {
                 metrics.put("cacheHit", true);
 
                 return new RetrievalQueryResponse(
-                    UUID.randomUUID(),
-                    answer,
-                    cachedCitations,
-                    metrics
-                );
+                        UUID.randomUUID(),
+                        answer,
+                        cachedCitations,
+                        metrics);
             } else if (telemetryService != null) {
                 telemetryService.recordCacheAccess("query_cache", false);
             }
@@ -143,92 +177,85 @@ public class RagRetrievalService {
         if ("HYDE".equals(strategy)) {
             // Phase 18: HyDE (Hypothetical Document Embeddings)
             String hypoDoc = (queryTransformationService != null)
-                ? queryTransformationService.generateHypotheticalDocument(request.query(), request.model())
-                : request.query();
-            float[] hypoVector = generatePseudoEmbedding(hypoDoc, 768);
+                    ? queryTransformationService.generateHypotheticalDocument(request.query(), request.model())
+                    : request.query();
+            float[] hypoVector = embedQuery(hypoDoc);
             searchResults = hybridRetrievalOrchestrator.retrieveDense(
-                request.tenantId(),
-                hypoVector,
-                request.topK(),
-                request.minScore(),
-                request.documentIds()
-            );
+                    request.tenantId(),
+                    hypoVector,
+                    request.topK(),
+                    request.minScore(),
+                    request.documentIds());
         } else if ("MULTI_QUERY".equals(strategy)) {
             // Phase 18: Multi-Query Expansion with Reciprocal Rank Fusion
             List<String> subQueries = (queryTransformationService != null)
-                ? queryTransformationService.expandMultiQuery(request.query(), request.model(), 3)
-                : List.of(request.query());
+                    ? queryTransformationService.expandMultiQuery(request.query(), request.model(), 3)
+                    : List.of(request.query());
             List<List<VectorSearchResult>> rankings = new ArrayList<>();
             for (String subQ : subQueries) {
-                float[] v = generatePseudoEmbedding(subQ, 768);
+                float[] v = embedQuery(subQ);
                 rankings.add(hybridRetrievalOrchestrator.retrieveDense(
-                    request.tenantId(),
-                    v,
-                    request.topK() * 2,
-                    request.minScore(),
-                    request.documentIds()
-                ));
+                        request.tenantId(),
+                        v,
+                        request.topK() * 2,
+                        request.minScore(),
+                        request.documentIds()));
             }
             searchResults = (reciprocalRankFuser != null)
-                ? reciprocalRankFuser.fuse(rankings, request.topK(), 60)
-                : rankings.stream().flatMap(List::stream).limit(request.topK()).toList();
+                    ? reciprocalRankFuser.fuse(rankings, request.topK(), 60)
+                    : rankings.stream().flatMap(List::stream).limit(request.topK()).toList();
         } else if ("STEP_BACK".equals(strategy)) {
             // Phase 18: Step-back abstraction retrieval
             String stepBackQuery = (queryTransformationService != null)
-                ? queryTransformationService.generateStepBackQuery(request.query(), request.model())
-                : request.query();
-            float[] sbVector = generatePseudoEmbedding(stepBackQuery, 768);
+                    ? queryTransformationService.generateStepBackQuery(request.query(), request.model())
+                    : request.query();
+            float[] sbVector = embedQuery(stepBackQuery);
             var stepBackResults = hybridRetrievalOrchestrator.retrieveDense(
-                request.tenantId(),
-                sbVector,
-                request.topK(),
-                request.minScore(),
-                request.documentIds()
-            );
+                    request.tenantId(),
+                    sbVector,
+                    request.topK(),
+                    request.minScore(),
+                    request.documentIds());
             if (queryVector == null || queryVector.length == 0) {
-                queryVector = generatePseudoEmbedding(request.query(), 768);
+                queryVector = embedQuery(request.query());
             }
             var specificResults = hybridRetrievalOrchestrator.retrieveDense(
-                request.tenantId(),
-                queryVector,
-                request.topK(),
-                request.minScore(),
-                request.documentIds()
-            );
+                    request.tenantId(),
+                    queryVector,
+                    request.topK(),
+                    request.minScore(),
+                    request.documentIds());
             searchResults = (reciprocalRankFuser != null)
-                ? reciprocalRankFuser.fuse(List.of(specificResults, stepBackResults), request.topK(), 60)
-                : specificResults;
+                    ? reciprocalRankFuser.fuse(List.of(specificResults, stepBackResults), request.topK(), 60)
+                    : specificResults;
         } else if ("LEXICAL".equals(strategy)) {
             searchResults = hybridRetrievalOrchestrator.retrieveLexical(
-                request.tenantId(),
-                request.query(),
-                request.topK(),
-                request.documentIds()
-            );
+                    request.tenantId(),
+                    request.query(),
+                    request.topK(),
+                    request.documentIds());
         } else if ("HYBRID_RRF".equals(strategy) || "HYBRID".equals(strategy)) {
             if (queryVector == null || queryVector.length == 0) {
-                queryVector = generatePseudoEmbedding(request.query(), 768);
+                queryVector = embedQuery(request.query());
             }
             searchResults = hybridRetrievalOrchestrator.retrieveHybrid(
-                request.tenantId(),
-                request.query(),
-                queryVector,
-                request.topK(),
-                request.minScore(),
-                request.documentIds()
-            );
+                    request.tenantId(),
+                    request.query(),
+                    queryVector,
+                    request.topK(),
+                    request.minScore(),
+                    request.documentIds());
         } else {
             // Default: DENSE / VECTOR (preserves exact legacy contract)
             if (queryVector == null || queryVector.length == 0) {
-                queryVector = generatePseudoEmbedding(request.query(), 768);
+                queryVector = embedQuery(request.query());
             }
             searchResults = hybridRetrievalOrchestrator.retrieveDense(
-                request.tenantId(),
-                queryVector,
-                request.topK(),
-                request.minScore(),
-                request.documentIds()
-            );
+                    request.tenantId(),
+                    queryVector,
+                    request.topK(),
+                    request.minScore(),
+                    request.documentIds());
         }
 
         long retrievalLatencyMs = System.currentTimeMillis() - startTime;
@@ -239,11 +266,10 @@ public class RagRetrievalService {
         // 2. Resolve document metadata for citations
         Map<UUID, String> docNameCache = new HashMap<>();
         for (VectorSearchResult result : searchResults) {
-            docNameCache.computeIfAbsent(result.documentId(), id ->
-                documentRepository.findByIdAndTenantId(id, request.tenantId())
-                    .map(DocumentEntity::getFilename)
-                    .orElse("document_" + id.toString().substring(0, 8))
-            );
+            docNameCache.computeIfAbsent(result.documentId(),
+                    id -> documentRepository.findByIdAndTenantId(id, request.tenantId())
+                            .map(DocumentEntity::getFilename)
+                            .orElse("document_" + id.toString().substring(0, 8)));
         }
 
         String finalAnswer;
@@ -258,44 +284,49 @@ public class RagRetrievalService {
             long genStart = System.currentTimeMillis();
             String userPrompt = promptAssembler.buildUserPrompt(request.query(), searchResults);
             LlmGenerationRequest llmReq = new LlmGenerationRequest(
-                GroundedPromptAssembler.SYSTEM_PROMPT,
-                userPrompt,
-                request.model(),
-                request.temperature(),
-                512
-            );
+                    GroundedPromptAssembler.SYSTEM_PROMPT,
+                    userPrompt,
+                    request.model(),
+                    request.temperature(),
+                    512);
 
             LlmGenerationResponse llmResp = cloudLlmGatewayService.generate(llmReq);
             generationLatencyMs = System.currentTimeMillis() - genStart;
             if (telemetryService != null) {
                 telemetryService.recordGeneration(
-                    request.model(),
-                    "SUCCESS",
-                    generationLatencyMs,
-                    llmResp.promptTokens(),
-                    llmResp.completionTokens()
-                );
+                        request.model(),
+                        "SUCCESS",
+                        generationLatencyMs,
+                        llmResp.promptTokens(),
+                        llmResp.completionTokens());
             }
             finalAnswer = llmResp.content() != null ? llmResp.content().trim() : "";
 
-            if (finalAnswer.isBlank() || finalAnswer.equalsIgnoreCase(GroundedPromptAssembler.INSUFFICIENT_EVIDENCE_PHRASE)) {
+            if (finalAnswer.isBlank()
+                    || finalAnswer.equalsIgnoreCase(GroundedPromptAssembler.INSUFFICIENT_EVIDENCE_PHRASE)) {
                 finalAnswer = GroundedPromptAssembler.INSUFFICIENT_EVIDENCE_PHRASE;
             } else {
                 // Resolve citations from answer text
                 CitationResolver.ResolutionResult resolution = citationResolver.resolve(
-                    finalAnswer,
-                    searchResults,
-                    docNameCache
-                );
+                        finalAnswer,
+                        searchResults,
+                        docNameCache);
 
-                // If the answer did not cite inline markers but context was found, fallback to populating top citations
+                // If the answer did not cite inline markers but context was found, fallback to
+                // populating top citations
                 if (resolution.validCitations().isEmpty() && resolution.outOfRangeIndices().isEmpty()) {
                     int cIdx = 1;
                     for (VectorSearchResult res : searchResults) {
                         String docName = docNameCache.get(res.documentId());
-                        Integer page = (res.metadata() != null && res.metadata().get("page") instanceof Number n) ? n.intValue() : null;
-                        String snip = res.content() != null ? (res.content().length() > 200 ? res.content().substring(0, 200) + "..." : res.content()) : "";
-                        citations.add(new CitationResponse(cIdx, res.chunkId(), res.documentId(), docName, page, snip, res.score() != null ? res.score() : 0.0));
+                        Integer page = (res.metadata() != null && res.metadata().get("page") instanceof Number n)
+                                ? n.intValue()
+                                : null;
+                        String snip = res.content() != null
+                                ? (res.content().length() > 200 ? res.content().substring(0, 200) + "..."
+                                        : res.content())
+                                : "";
+                        citations.add(new CitationResponse(cIdx, res.chunkId(), res.documentId(), docName, page, snip,
+                                res.score() != null ? res.score() : 0.0));
                         cIdx++;
                     }
                 } else {
@@ -306,14 +337,12 @@ public class RagRetrievalService {
                     long verifyDuration = System.currentTimeMillis() - verifyStart;
                     if (telemetryService != null) {
                         telemetryService.recordCitationClaims(
-                            verificationReport.claims().size(),
-                            verificationReport.totalClaimsWithCitations()
-                        );
+                                verificationReport.claims().size(),
+                                verificationReport.totalClaimsWithCitations());
                         telemetryService.recordCitationVerifications(
-                            verificationReport.verifiedClaims(),
-                            verificationReport.unverifiedClaims(),
-                            verificationReport.outOfRangeCitations().size()
-                        );
+                                verificationReport.verifiedClaims(),
+                                verificationReport.unverifiedClaims(),
+                                verificationReport.outOfRangeCitations().size());
                         telemetryService.recordCitationVerificationDuration(verifyDuration, "SUCCESS");
                     }
                 }
@@ -335,7 +364,8 @@ public class RagRetrievalService {
             metrics.put("outOfRangeCitations", verificationReport.outOfRangeCitations());
         }
 
-        if (allowCache && cacheKey != null && rCacheService != null && rCacheService.isAvailable() && !searchResults.isEmpty()) {
+        if (allowCache && cacheKey != null && rCacheService != null && rCacheService.isAvailable()
+                && !searchResults.isEmpty()) {
             try {
                 CachedQueryPayload payload = new CachedQueryPayload(finalAnswer, citations, metrics);
                 String serializedPayload = objectMapper.writeValueAsString(payload);
@@ -346,15 +376,22 @@ public class RagRetrievalService {
         }
 
         return new RetrievalQueryResponse(
-            UUID.randomUUID(),
-            finalAnswer,
-            citations,
-            metrics
-        );
+                UUID.randomUUID(),
+                finalAnswer,
+                citations,
+                metrics);
+    }
+
+    private float[] embedQuery(String text) {
+        if (embeddingProvider != null) {
+            return embeddingProvider.generateQueryEmbedding(text);
+        }
+        return generatePseudoEmbedding(text, 768);
     }
 
     public static String computeQueryDigest(String query) {
-        if (query == null) return "empty";
+        if (query == null)
+            return "empty";
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
             byte[] bytes = md.digest(query.trim().toLowerCase().getBytes(java.nio.charset.StandardCharsets.UTF_8));

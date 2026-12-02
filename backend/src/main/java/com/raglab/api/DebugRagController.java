@@ -27,7 +27,8 @@ public class DebugRagController {
     private EmbeddingProvider embeddingProvider;
 
     /**
-     * Development‑only endpoint that returns the raw vector‑search results, the generated query vector,
+     * Development‑only endpoint that returns the raw vector‑search results, the
+     * generated query vector,
      * and the original query text. Useful for diagnosing similarity scores.
      */
     @PostMapping("/debug")
@@ -35,7 +36,7 @@ public class DebugRagController {
         // Generate real embedding (same as normal flow)
         float[] queryVector = request.queryVector();
         if (queryVector == null || queryVector.length == 0) {
-            queryVector = embeddingProvider.generateEmbedding(request.query());
+            queryVector = embeddingProvider.generateQueryEmbedding(request.query());
         }
 
         VectorSearchRequest searchRequest = new VectorSearchRequest(
@@ -43,12 +44,12 @@ public class DebugRagController {
                 queryVector,
                 request.topK(),
                 request.minScore(),
-                request.documentIds()
-        );
+                request.documentIds());
 
         List<VectorSearchResult> results = vectorSearchService.search(searchRequest);
         return new DebugResponse(request.query(), queryVector, results);
     }
 
-    public static record DebugResponse(String query, float[] queryVector, List<VectorSearchResult> results) {}
+    public static record DebugResponse(String query, float[] queryVector, List<VectorSearchResult> results) {
+    }
 }

@@ -40,17 +40,17 @@ public class DocumentIngestionService {
     private final long maxFileSize;
 
     public DocumentIngestionService(
-        List<DocumentExtractor> extractors,
-        DocumentChunker chunker,
-        EmbeddingProvider embeddingProvider,
-        DocumentRepository documentRepository,
-        DocumentChunkRepository chunkRepository,
-        com.raglab.domain.repository.TenantRepository tenantRepository,
-        com.raglab.application.service.embedding.MultiSpaceEmbeddingService multiSpaceEmbeddingService,
-        com.raglab.domain.repository.IngestionOutboxRepository outboxRepository,
-        com.raglab.application.service.cache.TransactionalCacheInvalidationService cacheInvalidationService,
-        com.raglab.application.service.security.ContentGuardrailService guardrailService,
-        @Value("${raglab.ingestion.max-file-size:20971520}") long maxFileSize // 20 MB
+            List<DocumentExtractor> extractors,
+            DocumentChunker chunker,
+            EmbeddingProvider embeddingProvider,
+            DocumentRepository documentRepository,
+            DocumentChunkRepository chunkRepository,
+            com.raglab.domain.repository.TenantRepository tenantRepository,
+            com.raglab.application.service.embedding.MultiSpaceEmbeddingService multiSpaceEmbeddingService,
+            com.raglab.domain.repository.IngestionOutboxRepository outboxRepository,
+            com.raglab.application.service.cache.TransactionalCacheInvalidationService cacheInvalidationService,
+            com.raglab.application.service.security.ContentGuardrailService guardrailService,
+            @Value("${raglab.ingestion.max-file-size:20971520}") long maxFileSize // 20 MB
     ) {
         this.extractors = extractors;
         this.chunker = chunker;
@@ -77,7 +77,8 @@ public class DocumentIngestionService {
             throw new IllegalArgumentException("Uploaded file cannot be empty");
         }
         if (file.getSize() > maxFileSize) {
-            throw new IllegalArgumentException("File size exceeds maximum permitted limit (" + (maxFileSize / (1024 * 1024)) + " MB)");
+            throw new IllegalArgumentException(
+                    "File size exceeds maximum permitted limit (" + (maxFileSize / (1024 * 1024)) + " MB)");
         }
 
         String filename = file.getOriginalFilename();
@@ -108,8 +109,8 @@ public class DocumentIngestionService {
 
         final String finalFileHash = fileHashSha256;
         Optional<DocumentEntity> existing = documentRepository.findAllByTenantId(tenantId).stream()
-            .filter(d -> finalFileHash.equals(d.getFileHashSha256()))
-            .findFirst();
+                .filter(d -> finalFileHash.equals(d.getFileHashSha256()))
+                .findFirst();
 
         DocumentEntity document;
         if (existing.isPresent()) {
@@ -118,14 +119,13 @@ public class DocumentIngestionService {
             chunkRepository.deleteAllByDocumentId(document.getId());
         } else {
             document = new DocumentEntity(
-                tenantId,
-                filename,
-                contentType,
-                file.getSize(),
-                fileHashSha256,
-                "/data/uploads/" + tenantId + "/" + filename,
-                new HashMap<>()
-            );
+                    tenantId,
+                    filename,
+                    contentType,
+                    file.getSize(),
+                    fileHashSha256,
+                    "/data/uploads/" + tenantId + "/" + filename,
+                    new HashMap<>());
         }
 
         document.setStatus("EXTRACTING");
@@ -134,9 +134,10 @@ public class DocumentIngestionService {
         // 2. Text Extraction
         ExtractedDocument extractedDoc = null;
         DocumentExtractor matchedExtractor = extractors.stream()
-            .filter(ext -> ext.supports(file.getContentType(), file.getOriginalFilename()))
-            .findFirst()
-            .orElseThrow(() -> new IllegalArgumentException("Unsupported document format: " + file.getOriginalFilename()));
+                .filter(ext -> ext.supports(file.getContentType(), file.getOriginalFilename()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Unsupported document format: " + file.getOriginalFilename()));
 
         try (InputStream is = file.getInputStream()) {
             extractedDoc = matchedExtractor.extract(is, filename, contentType);
@@ -169,31 +170,45 @@ public class DocumentIngestionService {
         document.setStatus("EMBEDDING");
         documentRepository.save(document);
 
-        int embeddedCount = 0;
-        List<DocumentChunkEntity> chunkEntities = new ArrayList<>();
-
+        List<String> sanitizedContents = new ArrayList<>(chunkSpecs.size());
         for (ChunkSpec spec : chunkSpecs) {
-            String sanitizedContent = guardrailService != null ? guardrailService.redactPii(spec.content()) : spec.content();
+            sanitizedContents
+                    .add(guardrailService != null ? guardrailService.redactPii(spec.content()) : spec.content());
+        }
 
-            float[] vector = embeddingProvider.generateEmbedding(sanitizedContent);
+        List<float[]> vectors = embeddingProvider.generateDocumentEmbeddings(sanitizedContents);
+        if (vectors == null || vectors.size() != chunkSpecs.size()) {
+            document.setStatus("FAILED");
+            document.setErrorMessage("Embedding generation returned mismatched vector count");
+            documentRepository.save(document);
+            throw new IllegalStateException("Embedding count mismatch: expected " + chunkSpecs.size());
+        }
+
+        int embeddedCount = 0;
+        List<DocumentChunkEntity> chunkEntities = new ArrayList<>(chunkSpecs.size());
+
+        for (int i = 0; i < chunkSpecs.size(); i++) {
+            ChunkSpec spec = chunkSpecs.get(i);
+            String sanitizedContent = sanitizedContents.get(i);
+            float[] vector = vectors.get(i);
             if (vector == null || vector.length != embeddingProvider.getDimension()) {
                 document.setStatus("FAILED");
                 document.setErrorMessage("Embedding generation returned invalid vector dimension");
                 documentRepository.save(document);
-                throw new IllegalStateException("Embedding dimension mismatch: expected " + embeddingProvider.getDimension());
+                throw new IllegalStateException(
+                        "Embedding dimension mismatch: expected " + embeddingProvider.getDimension());
             }
 
             String vectorString = new PGvector(vector).getValue();
 
             DocumentChunkEntity chunkEntity = new DocumentChunkEntity(
-                document.getId(),
-                tenantId,
-                spec.chunkIndex(),
-                sanitizedContent,
-                spec.tokenCount(),
-                vectorString,
-                spec.metadata()
-            );
+                    document.getId(),
+                    tenantId,
+                    spec.chunkIndex(),
+                    sanitizedContent,
+                    spec.tokenCount(),
+                    vectorString,
+                    spec.metadata());
 
             chunkEntities.add(chunkEntity);
             embeddedCount++;
@@ -208,9 +223,7 @@ public class DocumentIngestionService {
         // Generate and persist multi-space representations (Phase 6)
         for (int i = 0; i < savedChunks.size(); i++) {
             DocumentChunkEntity savedChunk = savedChunks.get(i);
-            ChunkSpec spec = chunkSpecs.get(i);
-            float[] vec = embeddingProvider.generateEmbedding(spec.content());
-            multiSpaceEmbeddingService.generateAndPersistRepresentations(savedChunk.getId(), tenantId, vec);
+            multiSpaceEmbeddingService.generateAndPersistRepresentations(savedChunk.getId(), tenantId, vectors.get(i));
         }
 
         // 6. Record Transactional Outbox Event (ADR-015 / Phase 10)
@@ -231,7 +244,8 @@ public class DocumentIngestionService {
             }
             outboxPayload.put("textContent", fullText.toString().trim());
         }
-        outboxRepository.save(new com.raglab.domain.entity.IngestionOutboxEntity(tenantId, "DOCUMENT_INGESTED", outboxPayload));
+        outboxRepository
+                .save(new com.raglab.domain.entity.IngestionOutboxEntity(tenantId, "DOCUMENT_INGESTED", outboxPayload));
 
         document.setStatus("COMPLETED");
         document.setErrorMessage(null);
@@ -243,17 +257,16 @@ public class DocumentIngestionService {
 
         long processingDuration = System.currentTimeMillis() - startTime;
         log.info("Successfully ingested document '{}' (id={}) with {} chunks in {} ms",
-            filename, document.getId(), chunkEntities.size(), processingDuration);
+                filename, document.getId(), chunkEntities.size(), processingDuration);
 
         return new DocumentUploadResponse(
-            document.getId(),
-            document.getFilename(),
-            document.getFileSizeBytes(),
-            document.getStatus(),
-            extractedDoc.pageCount(),
-            chunkEntities.size(),
-            embeddedCount,
-            processingDuration
-        );
+                document.getId(),
+                document.getFilename(),
+                document.getFileSizeBytes(),
+                document.getStatus(),
+                extractedDoc.pageCount(),
+                chunkEntities.size(),
+                embeddedCount,
+                processingDuration);
     }
 }
