@@ -2,6 +2,7 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     container_name: raglab-postgres
+    profiles: ["local-db"]
     restart: unless-stopped
     ports:
       - "5433:5432"
@@ -24,14 +25,14 @@ services:
     container_name: raglab-backend
     ports:
       - "8080:8080"
+    env_file:
+      - path: ../.env.local
+        required: false
     environment:
       - SPRING_PROFILES_ACTIVE=dev
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/raglab
-      - SPRING_DATASOURCE_USERNAME=raglab
-      - SPRING_DATASOURCE_PASSWORD=raglab_dev_password
+      - RCACHE_HOST=rcache
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
     depends_on:
-      postgres:
-        condition: service_healthy
       rcache:
         condition: service_started
       kafka:

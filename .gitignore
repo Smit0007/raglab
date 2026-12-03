@@ -28,5 +28,7 @@ yarn-error.log*
 *.log
 .env
 .env*.local
+.neon
 .system_generated/
 preview_md.py
+.neon
