@@ -48,10 +48,12 @@ interface DocumentItem {
 }
 
 const DEFAULT_TENANT_ID = '00000000-0000-0000-0000-000000000001'
+const DEFAULT_API_KEY = process.env.NEXT_PUBLIC_RAGLAB_API_KEY || ''
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'documents' | 'query' | 'eval'>('documents')
   const [tenantId, setTenantId] = useState(DEFAULT_TENANT_ID)
+  const [apiKey, setApiKey] = useState(DEFAULT_API_KEY)
 
   // Document Management state
   const [documents, setDocuments] = useState<DocumentItem[]>([])
@@ -66,6 +68,7 @@ export default function Home() {
   const [topK, setTopK] = useState(5)
   const [minScore, setMinScore] = useState(0.0)
   const [strategy, setStrategy] = useState('VECTOR')
+  const [model, setModel] = useState('gemini-3.5-flash-lite')
   const [queryLoading, setQueryLoading] = useState(false)
   const [queryError, setQueryError] = useState<string | null>(null)
   const [queryResult, setQueryResult] = useState<QueryResponse | null>(null)
@@ -85,6 +88,7 @@ export default function Home() {
       const res = await fetch('http://localhost:8080/api/v1/documents', {
         headers: {
           'X-Tenant-ID': tenantId,
+          'X-API-Key': apiKey,
         },
       })
       if (res.ok) {
@@ -96,7 +100,7 @@ export default function Home() {
     } finally {
       setDocsLoading(false)
     }
-  }, [tenantId])
+  }, [tenantId, apiKey])
 
   useEffect(() => {
     fetchDocuments()
@@ -118,6 +122,7 @@ export default function Home() {
         method: 'POST',
         headers: {
           'X-Tenant-ID': tenantId,
+          'X-API-Key': apiKey,
         },
         body: formData,
       })
@@ -154,6 +159,7 @@ export default function Home() {
         method: 'DELETE',
         headers: {
           'X-Tenant-ID': tenantId,
+          'X-API-Key': apiKey,
         },
       })
       if (res.ok || res.status === 204) {
@@ -180,11 +186,13 @@ export default function Home() {
         headers: {
           'Content-Type': 'application/json',
           'X-Tenant-ID': tenantId,
+          'X-API-Key': apiKey,
         },
         body: JSON.stringify({
           tenantId: tenantId,
           query: query.trim(),
           retrievalStrategy: strategy,
+          model,
           topK,
           minScore,
         }),
@@ -214,6 +222,7 @@ export default function Home() {
         headers: {
           'Content-Type': 'application/json',
           'X-Tenant-ID': tenantId,
+          'X-API-Key': apiKey,
         },
         body: JSON.stringify({
           datasetId,
@@ -285,17 +294,29 @@ export default function Home() {
         </header>
 
         {/* Global Tenant Context */}
-        <div className="bg-slate-900/40 border border-slate-800/60 rounded-lg px-4 py-2 flex items-center justify-between text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-300">Active Tenant ID:</span>
-            <input
-              type="text"
-              value={tenantId}
-              onChange={(e) => setTenantId(e.target.value)}
-              className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-slate-200 font-mono text-xs w-72 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-            />
+        <div className="bg-slate-900/40 border border-slate-800/60 rounded-lg px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-300">Active Tenant ID:</span>
+              <input
+                type="text"
+                value={tenantId}
+                onChange={(e) => setTenantId(e.target.value)}
+                className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-slate-200 font-mono text-xs w-72 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-slate-300">Tenant API Key:</span>
+              <input
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="X-API-Key"
+                className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-slate-200 font-mono text-xs w-56 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+            </div>
           </div>
-          <span>PostgreSQL 16 + pgvector (768-dim)</span>
+          <span>Neon Postgres + pgvector (768-dim)</span>
         </div>
 
         {/* Tab: Documents Management */}
@@ -441,7 +462,7 @@ export default function Home() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                       Strategy
@@ -453,6 +474,20 @@ export default function Home() {
                     >
                       <option value="VECTOR">Dense Vector (pgvector HNSW)</option>
                       <option value="HYBRID_RRF">Hybrid RRF</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                      LLM Model
+                    </label>
+                    <select
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      value={model}
+                      onChange={(e) => setModel(e.target.value)}
+                    >
+                      <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite</option>
+                      <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+                      <option value="mock">Mock / Local Fallback</option>
                     </select>
                   </div>
                   <div>
@@ -540,7 +575,9 @@ export default function Home() {
                               {cite.pageNumber ? ` (Page ${cite.pageNumber})` : ''}
                             </span>
                             <span className="bg-slate-900 px-2 py-0.5 rounded border border-slate-800 text-slate-300">
-                              Relevance: {(cite.score * 100).toFixed(1)}%
+                              {strategy === 'HYBRID_RRF'
+                                ? `RRF Score: ${cite.score.toFixed(4)}`
+                                : `Relevance: ${(cite.score * 100).toFixed(1)}%`}
                             </span>
                           </div>
                           <p className="text-slate-300 italic">&ldquo;{cite.snippet}&rdquo;</p>
