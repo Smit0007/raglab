@@ -56,7 +56,7 @@ public class CloudLlmGatewayService {
     }
 
     public LlmGenerationResponse generate(LlmGenerationRequest request, ExecutionMode mode) {
-        CloudLlmProvider targetProvider = this.activeProvider;
+        CloudLlmProvider targetProvider = resolveTargetProvider(request);
         LlmClient client = registeredProviders.get(targetProvider);
 
         if (mode == ExecutionMode.REAL) {
@@ -99,6 +99,19 @@ public class CloudLlmGatewayService {
         }
 
         return response;
+    }
+
+    private CloudLlmProvider resolveTargetProvider(LlmGenerationRequest request) {
+        if (request != null && request.model() != null && !request.model().isBlank()) {
+            String model = request.model().trim().toLowerCase();
+            if (model.startsWith("gemini")) {
+                return CloudLlmProvider.GEMINI;
+            }
+            if (model.equals("mock") || model.startsWith("llama")) {
+                return CloudLlmProvider.OLLAMA;
+            }
+        }
+        return this.activeProvider;
     }
 
     public long getPromptTokens(CloudLlmProvider provider) {

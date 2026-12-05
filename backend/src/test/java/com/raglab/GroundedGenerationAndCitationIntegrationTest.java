@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@org.springframework.test.context.TestPropertySource(properties = "raglab.gemini.api-key=")
 class GroundedGenerationAndCitationIntegrationTest {
 
     @Autowired
@@ -105,6 +106,12 @@ class GroundedGenerationAndCitationIntegrationTest {
     @org.junit.jupiter.api.AfterEach
     void tearDown() {
         mockLlmClient.reset();
+        if (tenantA != null) {
+            tenantRepository.deleteById(tenantA);
+        }
+        if (tenantB != null) {
+            tenantRepository.deleteById(tenantB);
+        }
     }
 
     @Test
